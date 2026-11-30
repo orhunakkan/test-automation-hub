@@ -12996,14 +12996,24 @@
       "description": "Hiding catalogue books from the library, and bringing them back (docs/features/removed-books.md). The catalogue\nis per instance, and dev's is empty.\n",
       "item": [
         {
-          "name": "Remove a catalogue book from the library",
+          "name": "Try to remove the member's book, which isn't a catalogue book",
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('memberBookId')) pm.execution.skipRequest();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('the error is invalid', () => pm.expect(pm.response.json().error).to.eql('invalid'));"
                 ]
               }
             }
@@ -13025,7 +13035,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"removed\": true\n}",
+              "raw": "{\n  \"book\": \"u-{{memberBookId}}\",\n  \"removed\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -13454,14 +13464,24 @@
           }
         },
         {
-          "name": "Restore the removed book",
+          "name": "Try to restore the member's book, which isn't a catalogue book",
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('memberBookId')) pm.execution.skipRequest();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('the error is invalid', () => pm.expect(pm.response.json().error).to.eql('invalid'));"
                 ]
               }
             }
@@ -13483,7 +13503,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"removed\": false\n}",
+              "raw": "{\n  \"book\": \"u-{{memberBookId}}\",\n  \"removed\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -26057,11 +26077,20 @@
           "name": "A catalogue book's cover",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('memberBookId')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 302', () => pm.response.to.have.status(302));"
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));"
                 ]
               }
             }
@@ -26089,7 +26118,7 @@
               "variable": [
                 {
                   "key": "file",
-                  "value": "pride-and-prejudice",
+                  "value": "u-{{memberBookId}}",
                   "description": "(Required) `<slug>.svg` or `<slug>` with the slug matching `^[a-z0-9-]+$`, or `<slug>-<8 hex>.<jpg|png|webp>`.\nAnything else, or a slug that isn't in the catalogue, is 404.\n"
                 }
               ]
@@ -26263,6 +26292,15 @@
           "name": "A picture in a catalogue book",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('memberBookId')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -26296,7 +26334,7 @@
               "variable": [
                 {
                   "key": "slug",
-                  "value": "pride-and-prejudice",
+                  "value": "u-{{memberBookId}}",
                   "description": "(Required) A catalogue book's slug; a malformed one, `u-<uuid>`, or one not in the catalogue is 404."
                 },
                 {
@@ -26428,6 +26466,15 @@
           "name": "A book's download, for reading offline",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('memberBookId')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -26460,7 +26507,7 @@
               "variable": [
                 {
                   "key": "file",
-                  "value": "pride-and-prejudice.json",
+                  "value": "u-{{memberBookId}}.json",
                   "description": "(Required) `<slug>.json`, the slug a catalogue slug (`^[a-z0-9]+(?:-[a-z0-9]+)*$`, at most 200 characters, not `nav`,\nnot starting `u-`) or a private book's `u-<uuid>`. Anything else, or an unknown book, is 404.\n"
                 }
               ]
