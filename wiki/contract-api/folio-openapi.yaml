@@ -7048,7 +7048,7 @@ components:
               const: model
             model:
               type: string
-              enum: [claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5]
+              enum: [claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5, gpt-6.2-astra, gpt-6.1-terra, gpt-6-luna]
               description: "`claude-opus-5-5` is the default. The list is `src/shared/lib/ai-models.ts`."
         - title: Choose the ElevenLabs voice model
           type: object
