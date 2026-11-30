@@ -34,9 +34,10 @@ info:
 
     **Form posts.** Pages that are also form targets (`/login`, `/signup`, `/account`, `/account/api-keys` and others)
     take `application/x-www-form-urlencoded` or `multipart/form-data` and answer with a `303` whose `Location` carries
-    the outcome (`?status=…` or `?error=…`); only the post is described here, not the HTML page. The form handlers set
-    no byte cap, ignore fields they don't use and read a missing field as empty: the form schemas are what Folio's
-    own pages send.
+    the outcome (`?status=…` or `?error=…`); only the post is described here, not the HTML page. The signed-in forms
+    under `/account` cap the body at 64 KB (`MAX_FORM_BYTES`) and answer a bigger one with `?error=invalid`; the
+    sign-in, sign-up, password and email forms set no byte cap. The form handlers ignore fields they don't use and
+    read a missing field as empty: the form schemas are what Folio's own pages send.
 
     **JSON bodies** are `Content-Type: application/json` (else 415) under each operation's size cap (else 413).
     Unknown fields and wrong types are refused with 400 `invalid`, never ignored. Uploads of a private book's
@@ -1301,7 +1302,7 @@ paths:
       requestBody:
         required: true
         description: |
-          A form post. The handler sets no byte cap of its own. Values are strings; `username` is a hidden field the
+          A form post, at most 64 KB (`?error=invalid` over it). Values are strings; `username` is a hidden field the
           page sends so password managers file the password under the right account, and the server ignores it.
         content:
           application/x-www-form-urlencoded:
@@ -1442,7 +1443,7 @@ paths:
       x-outside-services: [Anthropic, OpenAI, ElevenLabs]
       requestBody:
         required: true
-        description: A form post. The handler sets no byte cap of its own. Values are strings.
+        description: A form post, at most 64 KB (`?error=invalid` over it). Values are strings.
         content:
           application/x-www-form-urlencoded:
             schema:
@@ -1542,7 +1543,7 @@ paths:
         required: true
         description: |
           Read with the platform's form parser, which takes `application/x-www-form-urlencoded` or
-          `multipart/form-data`; the handler sets no byte cap of its own. A body that isn't a form, a missing or other
+          `multipart/form-data`, at most 64 KB. A body that isn't a form or is bigger, a missing or other
           `intent`, or an `id` that isn't a lowercase UUID is `?error=invalid`. Other fields are ignored.
         content:
           application/x-www-form-urlencoded:
@@ -2003,8 +2004,8 @@ paths:
         required: true
         description: |
           Read with the platform's form parser (`application/x-www-form-urlencoded` or `multipart/form-data`); the
-          handler sets no byte cap of its own. Only the fields below may be sent, each at most once; any other field,
-          or a repeated one, is `?error=invalid`.
+          body is at most 64 KB (`?error=invalid` over it). Only the fields below may be sent, each at most once; any
+          other field, or a repeated one, is `?error=invalid`.
         content:
           application/x-www-form-urlencoded:
             schema:
@@ -3543,7 +3544,8 @@ paths:
       security: [sessionCookie: []]
       requestBody:
         required: true
-        description: No size cap in the handler. A foreign origin is refused before the body is read.
+        description: |
+          At most 64 KB (`?error=invalid` over it). A foreign origin is refused before the body is read.
         content:
           application/x-www-form-urlencoded:
             schema:
@@ -3872,7 +3874,8 @@ paths:
       security: [sessionCookie: []]
       requestBody:
         required: true
-        description: No size cap in the handler. A foreign origin is refused before the body is read.
+        description: |
+          At most 64 KB (`?error=invalid` over it). A foreign origin is refused before the body is read.
         content:
           application/x-www-form-urlencoded:
             schema:
