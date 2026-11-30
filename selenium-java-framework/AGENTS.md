@@ -90,6 +90,8 @@ Only Chromium and Firefox. Don't add Edge, Safari or WebKit. `chromium` uses `Ch
 
 `DriverFactory` turns on WebDriver BiDi for Chromium (the `webSocketUrl` capability), for the mobile tests.
 
+`DriverFactory` opens both browsers in a 1280 × 720 window (`--window-size=1280,720` for Chromium, `-width=1280 -height=720` for Firefox), so both test Folio's desktop layout. Without it, headless Chrome in Docker gets a 780 × 437 viewport, which shows the phone and tablet top bar.
+
 ## Mobile devices
 
 The mobile layout tests (`MobileTest`) set only the viewports of the Pixel 10 Pro (427 × 876), the Galaxy Tab S9 (640 × 1024) and the Galaxy Tab S9 in landscape (1024 × 640), listed in `support/Device.java`. They run in Chromium only: `@EnabledIf` turns the class off unless `browserName` is `chromium`, so Firefox runs skip it without starting a browser. `Device.resize(driver)` sets the viewport with BiDi's `browsingContext.setViewport`, which sets the page's size exactly; resizing the window sets its outer size, frame included. Don't use Chrome's mobile emulation instead: it's set when the driver starts, before a test picks its device. Don't add other devices or sizes.

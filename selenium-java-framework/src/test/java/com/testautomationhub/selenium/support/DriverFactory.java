@@ -18,12 +18,14 @@ public final class DriverFactory {
       case "chromium" -> {
         ChromeOptions options = new ChromeOptions();
         options.setCapability("webSocketUrl", true);
+        options.addArguments("--window-size=1280,720");
         if (headless) options.addArguments("--headless=new");
         if (noSandbox) options.addArguments("--no-sandbox");
         yield new ChromeDriver(options);
       }
       case "firefox" -> {
         FirefoxOptions options = new FirefoxOptions();
+        options.addArguments("-width=1280", "-height=720");
         if (headless) options.addArguments("-headless");
         yield new FirefoxDriver(options);
       }
