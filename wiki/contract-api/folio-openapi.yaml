@@ -5884,10 +5884,12 @@ components:
         type: string
         pattern: '^bytes \d+-\d+/\d+$'
     WebhookCacheControl:
-      description: A webhook's answer is never cached.
+      description: |
+        A webhook's answer is never cached: `no-store`, or `private, no-store` when the request carries a session
+        cookie, as every such answer does (src/start.ts).
       schema:
         type: string
-        const: no-store
+        enum: [no-store, "private, no-store"]
     HealthCacheControl:
       description: "`no-store`; `private, no-store` when the request carries a session cookie."
       schema:
