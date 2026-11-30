@@ -328,7 +328,7 @@ paths:
                   $ref: "#/components/schemas/BookSlug"
             example:
               name: To read
-              book: pride-and-prejudice
+              book: u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f
       responses:
         "201":
           description: The new shelf.
@@ -463,7 +463,7 @@ paths:
                   type: boolean
                   description: "`true` puts the book on the shelf, `false` takes it off."
             example:
-              book: pride-and-prejudice
+              book: u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f
               "on": true
       responses:
         "200":
@@ -3234,7 +3234,7 @@ paths:
             examples:
               chapterBook:
                 value:
-                  book: pride-and-prejudice
+                  book: u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f
                   position:
                     chapter: chapter-1
                     page: 2
@@ -3358,7 +3358,7 @@ paths:
             examples:
               voice:
                 value:
-                  book: pride-and-prejudice
+                  book: u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f
                   kind: voice
                   position:
                     chapter: chapter-1
@@ -3366,7 +3366,7 @@ paths:
                   offset: 418
               episode:
                 value:
-                  book: pride-and-prejudice
+                  book: u-7c1d2e3f-4a5b-4c6d-9e8f-0a1b2c3d4e5f
                   kind: episode
                   episode: chapter-01
                   positionMs: 754000
@@ -3496,7 +3496,7 @@ paths:
               deleteBook:
                 value:
                   intent: delete-book
-                  book: pride-and-prejudice
+                  book: u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f
           multipart/form-data:
             schema:
               $ref: "#/components/schemas/HighlightsFormBody"
@@ -3510,7 +3510,7 @@ paths:
                 type: string
               examples:
                 deleted:
-                  value: /account/highlights?book=pride-and-prejudice&status=deleted
+                  value: /account/highlights?book=u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f&status=deleted
                 deletedBook:
                   value: /account/highlights?status=deleted-book
                 missing:
@@ -3552,7 +3552,7 @@ paths:
             schema:
               $ref: "#/components/schemas/HighlightCreateBody"
             example:
-              book: pride-and-prejudice
+              book: u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f
               position:
                 chapter: chapter-1
                 page: 1
@@ -3783,7 +3783,7 @@ paths:
               description: "`/login?next=` and the book's Highlights page, URL-encoded."
               schema:
                 type: string
-                examples: ["/login?next=%2Faccount%2Fhighlights%3Fbook%3Dpride-and-prejudice"]
+                examples: ["/login?next=%2Faccount%2Fhighlights%3Fbook%3Du-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f"]
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
         "404":
@@ -3818,7 +3818,7 @@ paths:
               $ref: "#/components/schemas/FlashcardsFormBody"
             example:
               intent: delete-book
-              book: pride-and-prejudice
+              book: u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f
           multipart/form-data:
             schema:
               $ref: "#/components/schemas/FlashcardsFormBody"
@@ -3866,7 +3866,7 @@ paths:
             schema:
               $ref: "#/components/schemas/FlashcardCreateBody"
             example:
-              book: pride-and-prejudice
+              book: u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f
               front: Who is the second Bennet daughter?
               back: Elizabeth Bennet.
               position:
@@ -4022,13 +4022,13 @@ paths:
               $ref: "#/components/schemas/SyncBatchBody"
             example:
               reading:
-                - book: pride-and-prejudice
+                - book: u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f
                   position:
                     chapter: chapter-3
                     page: 2
                   at: 1763631000000
               listening:
-                - book: pride-and-prejudice
+                - book: u-7c1d2e3f-4a5b-4c6d-9e8f-0a1b2c3d4e5f
                   kind: episode
                   episode: chapter-03
                   positionMs: 125000
@@ -4164,7 +4164,7 @@ paths:
             schema:
               $ref: "#/components/schemas/WordLookupBody"
             example:
-              book: pride-and-prejudice
+              book: u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f
               term: entailed
               source: dictionary
       responses:
@@ -4290,7 +4290,7 @@ paths:
             schema:
               $ref: "#/components/schemas/TranslateBody"
             example:
-              book: pride-and-prejudice
+              book: u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f
               text: entailed
               context: The estate was entailed on Mr. Collins.
               to: tr
@@ -4421,7 +4421,7 @@ paths:
             examples:
               span:
                 value:
-                  book: pride-and-prejudice
+                  book: u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f
                   chapter: 0
                   voice: 21m00Tcm4TlvDq8ikWAM
                   format: low
@@ -4432,7 +4432,7 @@ paths:
                   end: 118
               intro:
                 value:
-                  book: pride-and-prejudice
+                  book: u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f
                   chapter: 0
                   voice: 21m00Tcm4TlvDq8ikWAM
                   intro: true
@@ -4646,7 +4646,7 @@ paths:
                   summary: A page the answer cites
                   value:
                     type: citation
-                    pageHref: /read/pride-and-prejudice/chapter-3/2
+                    pageHref: /read/u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f/chapter-3/2
                     label: Ch. 3 · p. 2
                     citedText: She is tolerable; but not handsome enough to tempt me.
                 done:
@@ -5392,7 +5392,7 @@ paths:
           schema:
             type: string
             pattern: '^.+\.json$'
-            examples: [pride-and-prejudice.json]
+            examples: [u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f.json]
       responses:
         "200":
           description: The download.
@@ -6365,7 +6365,7 @@ components:
           not:
             pattern: "^u-"
         - pattern: "^u-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
-      examples: [pride-and-prejudice]
+      examples: [u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f]
     Shelf:
       type: object
       additionalProperties: false
