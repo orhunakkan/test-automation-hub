@@ -28,8 +28,9 @@ info:
     same-origin`), else a plain-text 403. Admin-only operations answer a member with 404, so a member learns nothing.
 
     **Gates and limits** are on each operation as vendor extensions, and in its description: `x-admin-only`,
-    `x-pro-feature` (Free gets 403 `pro`, or a form's `?error=pro`), `x-rate-limit`, `x-quota` (with the Free and Pro
-    numbers) and `x-outside-services` (Anthropic, ElevenLabs, Wikimedia, Open Library, Resend).
+    `x-rate-limit`, `x-quota` and `x-outside-services` (Anthropic, ElevenLabs, Wikimedia, Open Library, Resend). Every
+    account has the same limits. The numbers in `x-quota` are the defaults: an operator sets the book, article, audio
+    and picture limits for the whole instance with the `LIMIT_*` settings.
 
     **Form posts.** Pages that are also form targets (`/login`, `/signup`, `/account`, `/account/api-keys` and others)
     take `application/x-www-form-urlencoded` or `multipart/form-data` and answer with a `303` whose `Location` carries
@@ -1396,22 +1397,22 @@ paths:
 
         - `model` (the model Ask the book uses with the Anthropic key): an id not in the list → `?error=invalid#model`;
           saved → `?status=model-saved#model`; a database failure → `?error=failed#model`. Not counted against the
-          key limit, and not a Pro check.
+          key limit.
         - `speech-model` (the ElevenLabs voice model for read aloud): the same, answered with
           `?<code>&provider=elevenlabs#speech-model` (`error=invalid`, `status=speech-model-saved`, `error=failed`).
         - Anything else needs `provider` to be `anthropic` or `elevenlabs`, else `?error=invalid` (no provider, no
           fragment). Then the key limit: 10 `api_key.saved`, `api_key.deleted` and `api_key.rejected` events in the
           last hour, both providers together, answer `error=limit` for every intent below, deletes included. Then:
-          - `save`: ElevenLabs on Free → `error=pro`. The key is trimmed, then shape-checked before anything leaves the
-            server: Anthropic needs `sk-ant-`, 20–300 characters, no whitespace (`error=shape`); ElevenLabs needs
-            20–300 characters, no whitespace (`error=shape`), and not an `sk-ant-` key (`error=anthropic`). Then the
+          - `save`: the key is trimmed, then shape-checked before anything leaves the server: Anthropic needs
+            `sk-ant-`, 20–300 characters, no whitespace (`error=shape`); ElevenLabs needs 20–300 characters, no
+            whitespace (`error=shape`), and not an `sk-ant-` key (`error=anthropic`). Then the
             provider checks it (10 s, no redirects): Anthropic `GET {ANTHROPIC_API_BASE}/v1/models?limit=1` with
             `x-api-key`, ElevenLabs `GET {ELEVENLABS_API_BASE}/v2/voices?page_size=1` with `xi-api-key`. 200 saves it
             → `status=saved`; Anthropic 401/403 or ElevenLabs 401 → `error=rejected`; ElevenLabs 403 (the key can't
             read voices) → `error=permission` (both audited as `api_key.rejected`, so they count towards the limit);
             any other status, a timeout or a network error → `error=unavailable`. Saving replaces any earlier key of
             that provider.
-          - `delete`: deletes the provider's key, if there is one (on Free too) → `status=deleted`.
+          - `delete`: deletes the provider's key, if there is one → `status=deleted`.
           - any other intent → `error=invalid`.
           - a database failure, or no KEK configured (after the provider accepted the key) → `error=failed`.
 
@@ -1419,7 +1420,6 @@ paths:
         the KEK's id, associated data binding it to the account and provider), its last 4 characters, and when it was
         saved and checked. The key is never sent back; the page shows only the last 4 characters.
       security: [sessionCookie: []]
-      x-pro-feature: elevenlabs
       x-rate-limit:
         - >-
           10 key saves, replaces, deletes and rejected keys an hour per account, both providers together; models
@@ -1485,7 +1485,6 @@ paths:
                   - /account/api-keys?error=invalid&provider=anthropic#anthropic
                   - /account/api-keys?error=failed&provider=anthropic#anthropic
                   - /account/api-keys?error=limit&provider=elevenlabs#elevenlabs
-                  - /account/api-keys?error=pro&provider=elevenlabs#elevenlabs
                   - /account/api-keys?error=shape&provider=elevenlabs#elevenlabs
                   - /account/api-keys?error=anthropic&provider=elevenlabs#elevenlabs
                   - /account/api-keys?error=rejected&provider=elevenlabs#elevenlabs
@@ -1665,11 +1664,11 @@ paths:
         endpoints are hyphenated (`not-found`, `signed-out`), unlike the rest of the API.
 
         Checks, in order: the origin (403), the session (401), the body (415, 413, 400), then the store: the hourly
-        import limit (429), the plan's book limit (409 `books`), the account's picture room (409 `user`).
+        import limit (429), the book limit (409 `books`), the account's picture room (409 `user`).
       security: [sessionCookie: []]
       x-rate-limit: ["10 finished imports an hour per account, text books and audiobooks together (429 rate)"]
       x-quota:
-        - 2 books on Free, 25 on Pro, besides the starter book, unfinished imports included (409 quota, scope books)
+        - 25 books per account (`LIMIT_BOOKS`), unfinished imports included (409 quota, scope books)
         - 250 MB of pictures per account, across its books (409 quota, scope user)
         - 1,000 chapters per book (400 too-long)
         - 500 pictures and 30 MB of pictures per book (400 invalid)
@@ -1726,9 +1725,9 @@ paths:
           $ref: "#/components/responses/ForeignOrigin"
         "409":
           description: |
-            `scope: books`: the account is at its plan's book limit (2 on Free, 25 on Pro), counting unfinished
-            imports and not the starter book. `scope: user`: the pictures declared are more than the account's
-            250 MB of picture room has left.
+            `scope: books`: the account is at the book limit (25 by default, `LIMIT_BOOKS`), counting unfinished
+            imports. `scope: user`: the pictures declared are more than the account's 250 MB of picture room has
+            left.
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
@@ -1743,8 +1742,7 @@ paths:
                   value:
                     error: quota
                     scope: books
-                    max: 2
-                    plan: free
+                    max: 25
                 pictures:
                   value:
                     error: quota
@@ -1785,19 +1783,17 @@ paths:
            at the exact offset the server holds.
         3. `POST /account/books/{id}/audio/finish`: the server reads every file itself and marks the book ready.
 
-        Uploading audiobooks is part of Pro: on Free this answers 403 `pro` before the body is read. The chunks and
-        the finish aren't gated, so an upload started on Pro may finish. When the server has no usable
-        `AUDIOBOOKS_DIR`, this (after the body checks) and every other audiobook route answer 404.
+        When the server has no usable `AUDIOBOOKS_DIR`, this (after the body checks) and every other audiobook route
+        answer 404.
 
-        Checks, in order: the origin (403), the session (401), the plan (403 `pro`), the body (415, 413, 400), the
-        feature (404), the server's free disk (409 `server`), then, with the account locked: the hourly import limit
-        (409 `rate`, not a 429), the plan's book limit (409 `books`) and the account's 8 GB of audio (409 `audio`).
+        Checks, in order: the origin (403), the session (401), the body (415, 413, 400), the feature (404), the
+        server's free disk (409 `server`), then, with the account locked: the hourly import limit (409 `rate`, not a
+        429), the book limit (409 `books`) and the account's 8 GB of audio (409 `audio`).
       security: [sessionCookie: []]
-      x-pro-feature: audiobooks
       x-rate-limit:
         - 10 finished imports an hour per account, text books and audiobooks together (409 quota, scope rate)
       x-quota:
-        - 2 books on Free, 25 on Pro, besides the starter book, unfinished imports included (409 quota, scope books)
+        - 25 books per account (`LIMIT_BOOKS`), unfinished imports included (409 quota, scope books)
         - 8 GB of audio per account, finished or uploading (409 quota, scope audio)
         - 2 GB, 500 files and 1,000 chapters per audiobook (400 invalid)
         - 10 GB left free on the server's disk after the upload (409 quota, scope server)
@@ -1861,7 +1857,7 @@ paths:
         "403":
           description: |
             Plain-text `Forbidden`: an `Origin` header from another site (or none, without `Sec-Fetch-Site:
-            same-origin`). JSON `pro`: the account is on Free.
+            same-origin`).
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
@@ -1870,12 +1866,6 @@ paths:
               schema:
                 type: string
                 const: Forbidden
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ProError"
-              example:
-                error: pro
-                feature: audiobooks
         "404":
           description: Audiobook import is off on this server (`AUDIOBOOKS_DIR` unset or not usable).
           content:
@@ -1887,8 +1877,8 @@ paths:
         "409":
           description: |
             `scope: server`: the server would have less than 10 GB free after this upload. `scope: rate`: the account
-            has finished 10 imports in the last hour. `scope: books`: the plan's book limit. `scope: audio`: the
-            account's 8 GB of audio.
+            has finished 10 imports in the last hour. `scope: books`: the book limit. `scope: audio`: the account's
+            8 GB of audio.
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
@@ -1909,19 +1899,16 @@ paths:
                     error: quota
                     scope: rate
                     max: 10
-                    plan: pro
                 books:
                   value:
                     error: quota
                     scope: books
                     max: 25
-                    plan: pro
                 audio:
                   value:
                     error: quota
                     scope: audio
                     max: 8589934592
-                    plan: pro
         "413":
           $ref: "#/components/responses/TooLarge"
         "415":
@@ -2955,7 +2942,7 @@ paths:
         then the store (409 `exists` with the id, or `quota`).
       security: [sessionCookie: []]
       x-quota:
-        - 25 repositories per account, on either plan (409 quota)
+        - 25 repositories per account (409 quota)
       x-rate-limit:
         - 30 adds an hour per account, counted from repo.added events (429 limited)
         - each add that asks GitHub also counts toward the 600 views an hour (429 limited)
@@ -3232,7 +3219,7 @@ paths:
         book, a catalogue book that has left the library, or anyone else's private book), the page (400 when the book
         has no such page), then the store (404 when a private book is no longer the account's or not ready, 409
         `quota`). Limits: 1,000 bookmarks per book and 10,000 per account, counted apart from highlights and audio
-        bookmarks, on every plan.
+        bookmarks.
       security: [sessionCookie: []]
       x-quota:
         - 1,000 bookmarks per book (409 quota, scope book)
@@ -3356,7 +3343,7 @@ paths:
 
         Idempotent: 201 with the new bookmark, or 200 with the one that sentence or episode second already has. Checks
         run in the order origin, session, body, book, place, store. Limits: 1,000 audio bookmarks per book and 10,000
-        per account, counted apart from page bookmarks, on every plan.
+        per account, counted apart from page bookmarks.
       security: [sessionCookie: []]
       x-quota:
         - 1,000 audio bookmarks per book (409 quota, scope book)
@@ -3552,13 +3539,11 @@ paths:
 
         Checks, in order: origin (403), session (401), body (400, 413, 415), the book (404), the page (400 when the
         book has no such page or `end` is past its text), the passage (409 `stale`), then the store (404 when a private
-        book is no longer the account's or not ready, 409 `quota`). Limits by plan, the account's cap checked first:
-        Free 50 highlights in all (notes live on highlights); Pro 1,000 per book and 10,000 in all. The 409 carries the
-        `max` and the `plan`.
+        book is no longer the account's or not ready, 409 `quota`). Limits, the book's cap checked first: 1,000
+        highlights per book and 10,000 in all (notes live on highlights). The 409 carries the `max`.
       security: [sessionCookie: []]
       x-quota:
-        - "Free: 50 highlights per account, notes included (409 quota, scope user, plan free)"
-        - "Pro: 1,000 highlights per book (409 quota, scope book) and 10,000 per account (409 quota, scope user)"
+        - 1,000 highlights per book (409 quota, scope book) and 10,000 per account (409 quota, scope user)
       requestBody:
         required: true
         description: At most 64 KB.
@@ -3601,8 +3586,8 @@ paths:
             The book isn't in the catalogue, or is a private book that isn't the account's (or isn't ready).
         "409":
           description: |
-            `stale`: `text` isn't the page's text between `start` and `end`. `quota`: the account is at its plan's
-            limit.
+            `stale`: `text` isn't the page's text between `start` and `end`. `quota`: the book or the account is at its
+            highlight limit.
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
@@ -3616,18 +3601,16 @@ paths:
                 stale:
                   value:
                     error: stale
-                freeQuota:
-                  value:
-                    error: quota
-                    scope: user
-                    max: 50
-                    plan: free
-                proBookQuota:
+                bookQuota:
                   value:
                     error: quota
                     scope: book
                     max: 1000
-                    plan: pro
+                userQuota:
+                  value:
+                    error: quota
+                    scope: user
+                    max: 10000
         "413":
           $ref: "#/components/responses/TooLarge"
         "415":
@@ -3644,7 +3627,7 @@ paths:
         `intent: update` with `color`, `note` or both; a `note` of `null` or `''` (or only whitespace) removes the
         note, and leaving `note` out keeps it. `intent: delete` deletes the highlight and its note. An id that isn't a
         lowercase UUID is 404 right after the session check, before the body is read; another account's highlight is
-        404 too. Allowed on every plan, including a Free account over its limit.
+        404 too.
       security: [sessionCookie: []]
       parameters:
         - $ref: "#/components/parameters/HighlightIdParam"
@@ -3706,9 +3689,8 @@ paths:
       tags: [Highlights]
       summary: Download every book's highlights and notes as one Markdown file
       description: |
-        A plain GET, so the page's link works without JavaScript; it needs no `Origin` header. Markdown export is part
-        of Pro: on Free it is a 403 with the Pro notice's heading as plain text. Signed out (or no database) it is a
-        302 to sign in and back to `/account/highlights`.
+        A plain GET, so the page's link works without JavaScript; it needs no `Origin` header. Signed out (or no
+        database) it is a 302 to sign in and back to `/account/highlights`.
 
         **The file** (`text/markdown`, an attachment named `folio-highlights-<YYYY-MM-DD>.md`, the UTC date) starts
         with Obsidian properties (YAML front matter, each string JSON-quoted): `title: "Folio highlights"`, `source`
@@ -3726,7 +3708,6 @@ paths:
         numbers in order), then by slug; catalogue books that have left the library come last, named by their slug
         in backticks and without a link, with every passage under "Passages no longer found".
       security: [sessionCookie: []]
-      x-pro-feature: export
       responses:
         "200":
           description: The Markdown file.
@@ -3752,8 +3733,6 @@ paths:
                 const: /login?next=%2Faccount%2Fhighlights
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
-        "403":
-          $ref: "#/components/responses/ProRequiredText"
         "500":
           $ref: "#/components/responses/ReadingTextFailed"
 
@@ -3765,8 +3744,8 @@ paths:
       description: |
         A plain GET, so the reader's and the page's links work without JavaScript; it needs no `Origin` header. A
         `book` that isn't a slug is 404 before the session is looked at. Signed out (or no database) it is a 302 to
-        sign in and back to the book's Highlights page. On Free it is a 403 with the Pro notice's heading as plain
-        text. An unknown book, a catalogue book that has left the library, or another account's private book is 404.
+        sign in and back to the book's Highlights page. An unknown book, a catalogue book that has left the library,
+        or another account's private book is 404.
 
         **The file** (`text/markdown`, an attachment named `<book-slug>-highlights.md`; a private book `u-<uuid>` is
         named after its title instead, slugified and cut to 80 characters, or `book-highlights.md` when nothing is
@@ -3779,7 +3758,6 @@ paths:
         its page labelled like "Ch. 3 · p. 2"; a `---` rule separates highlights. Passages and titles are escaped as
         in the all-books export; notes are not.
       security: [sessionCookie: []]
-      x-pro-feature: export
       parameters:
         - $ref: "#/components/parameters/HighlightExportBookParam"
       responses:
@@ -3808,8 +3786,6 @@ paths:
                 examples: ["/login?next=%2Faccount%2Fhighlights%3Fbook%3Dpride-and-prejudice"]
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
-        "403":
-          $ref: "#/components/responses/ProRequiredText"
         "404":
           $ref: "#/components/responses/ReadingTextNotFound"
         "500":
@@ -3821,9 +3797,8 @@ paths:
       tags: [Flashcards]
       summary: Delete every flashcard in a book (the Flashcards page's form)
       description: |
-        The plain form behind Delete all for this book on `/account/flashcards`. Open on every plan, so a Free reader
-        keeps control of the cards they saved. Every outcome but a foreign origin is a 303 back to a page
-        (`Cache-Control: private, no-store`):
+        The plain form behind Delete all for this book on `/account/flashcards`. Every outcome but a foreign origin is
+        a 303 back to a page (`Cache-Control: private, no-store`):
 
         - signed out (or no database): `/login?next=%2Faccount%2Fflashcards`;
         - a body that isn't a form, an `intent` other than `delete-book`, or a `book` that isn't a slug:
@@ -3872,8 +3847,7 @@ paths:
       tags: [Flashcards]
       summary: Save a flashcard from Ask's quiz or flashcards
       description: |
-        Flashcards are part of Pro: a Free account gets 403 `pro` right after the session check, before the body is
-        read. The front and back are cleaned (Unicode NFC, control characters but line breaks and tabs removed, Ask's
+        The front and back are cleaned (Unicode NFC, control characters but line breaks and tabs removed, Ask's
         citation markers removed, trimmed) and must then be 1 to 200 and 1 to 500 characters. The page is checked
         against the book (400 when it has no such page) and its label comes from the server's own pages.
 
@@ -3881,7 +3855,6 @@ paths:
         `existed: true`, even at the quota; a new one is 201 with `existed: false`. Limits: 1,000 cards per book and
         10,000 per account.
       security: [sessionCookie: []]
-      x-pro-feature: flashcards
       x-quota:
         - 1,000 flashcards per book (409 quota, scope book)
         - 10,000 flashcards per account (409 quota, scope user)
@@ -3925,23 +3898,7 @@ paths:
         "401":
           $ref: "#/components/responses/CookieSignedOut"
         "403":
-          description: |
-            `pro`: the account is on Free (checked before the body). A foreign origin is a plain-text 403 instead (see
-            ForeignOrigin).
-          headers:
-            Cache-Control:
-              $ref: "#/components/headers/CacheControl"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ProError"
-              example:
-                error: pro
-                feature: flashcards
-            text/plain:
-              schema:
-                type: string
-                const: Forbidden
+          $ref: "#/components/responses/ForeignOrigin"
         "404":
           $ref: "#/components/responses/NotFound"
           description: |
@@ -3973,14 +3930,12 @@ paths:
       summary: Review a flashcard, or delete it
       description: |
         `{ "review": "again" }` puts the card back in box 0, due now; `{ "review": "good" }` moves it up a box (at most
-        5), due 1, 3, 7, 16 or 35 days later for boxes 1 to 5. The server works out the box itself. A review is part of
-        Pro: on Free it is 403 `pro`, checked after the body, before the card is looked up. `{ "delete": true }`
-        stays open on every plan.
+        5), due 1, 3, 7, 16 or 35 days later for boxes 1 to 5. The server works out the box itself. `{ "delete": true }`
+        deletes the card.
 
         An id that isn't a lowercase UUID is 404 right after the session check, before the body is read; another
         account's card is 404 too.
       security: [sessionCookie: []]
-      x-pro-feature: flashcards
       parameters:
         - $ref: "#/components/parameters/FlashcardIdParam"
       requestBody:
@@ -4029,22 +3984,7 @@ paths:
         "401":
           $ref: "#/components/responses/CookieSignedOut"
         "403":
-          description: |
-            `pro`: a review from a Free account. A foreign origin is a plain-text 403 instead (see ForeignOrigin).
-          headers:
-            Cache-Control:
-              $ref: "#/components/headers/CacheControl"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ProError"
-              example:
-                error: pro
-                feature: flashcards
-            text/plain:
-              schema:
-                type: string
-                const: Forbidden
+          $ref: "#/components/responses/ForeignOrigin"
         "404":
           $ref: "#/components/responses/NotFound"
         "413":
@@ -4138,16 +4078,15 @@ paths:
       tags: [Data export]
       summary: Download everything the account holds, as one JSON file
       description: |
-        Download all your data, on every plan. A plain GET, so the account page's link works without JavaScript; it
-        needs no `Origin` header. Signed out (or no database) it is a 302 to sign in and back to `/account#data`. At
+        Download all your data. A plain GET, so the account page's link works without JavaScript; it needs no
+        `Origin` header. Signed out (or no database) it is a 302 to sign in and back to `/account#data`. At
         most 10 downloads an hour, counted from the account's `account.exported` audit events; over it, a plain-text
         429 (no `Retry-After`). Each download is audited with its size in bytes, never its contents.
 
         The file is pretty-printed JSON (2 spaces), `format: "folio-account"`, `version: 1`. Left out on purpose:
         password, session and access-token hashes, the API key's ciphertext, passkeys' credential ids, public keys and
         counters, sign-in attempts, passkey challenges, mailed links and invites, the anchors' offsets, prefixes and
-        suffixes, private books' pages, covers, pictures and audio, and Paddle's ids. Every book reference is
-        `{ slug, title }`.
+        suffixes, and private books' pages, covers, pictures and audio. Every book reference is `{ slug, title }`.
       security: [sessionCookie: []]
       x-rate-limit: ["10 downloads an hour per account, counted from account.exported events (429, plain text)"]
       responses:
@@ -4197,7 +4136,7 @@ paths:
       tags: [Word lookup]
       summary: A word's dictionary entry (Wiktionary) or encyclopedia summary (Wikipedia)
       description: |
-        Free on both plans. The server asks Wikimedia, never the reader's browser: the English Wiktionary's
+        The server asks Wikimedia, never the reader's browser: the English Wiktionary's
         `/api/rest_v1/page/definition/<term>` for `dictionary`, or the book's language's Wikipedia
         `/api/rest_v1/page/summary/<term>` for `wikipedia` (the language is the primary subtag of the book's
         language, `en` when it has none). A capitalised term that Wiktionary doesn't know is asked once more in lower
@@ -4327,8 +4266,8 @@ paths:
       tags: [Word lookup]
       summary: Translate a word in its sentence, or a passage, on the reader's own Anthropic key
       description: |
-        A Pro feature (`translate`). One non-streamed Anthropic Messages request with the reader's own saved key and
-        chosen model: adaptive thinking, effort low, at most 1,000 output tokens, 30 s, server-side fallbacks on
+        One non-streamed Anthropic Messages request with the reader's own saved key and chosen model: adaptive
+        thinking, effort low, at most 1,000 output tokens, 30 s, server-side fallbacks on
         (beta `server-side-fallback-2026-07-01`), aborted when the browser goes away. It sends the text, the sentence
         (for a term), and the book's title and language, never the book's text.
 
@@ -4336,12 +4275,11 @@ paths:
         term with its `context` sentence; anything longer is a passage, translated as sent with its paragraphs, and
         `context` is ignored.
 
-        Checks, in order: same origin (403), a session (401), the plan (403 `pro`), the body (415, 413, 400), the input
-        (400), the book (404), a saved Anthropic key (409 `no_key`), the hourly limit (429), then Anthropic. Every
+        Checks, in order: same origin (403), a session (401), the body (415, 413, 400), the input (400), the book
+        (404), a saved Anthropic key (409 `no_key`), the hourly limit (429), then Anthropic. Every
         request past the limit check is audited as `word.translated` (book, kind, target, model, tokens, error code);
         never the text or the translation.
       security: [sessionCookie: []]
-      x-pro-feature: translate
       x-rate-limit: [120 translations an hour per account (429 rate)]
       x-outside-services: [Anthropic]
       requestBody:
@@ -4381,8 +4319,7 @@ paths:
           description: No session cookie. A cookie-only endpoint, so no `WWW-Authenticate` header is sent.
         "403":
           description: |
-            `text/plain` `Forbidden`: an `Origin` header from another site. JSON `pro`: the account is on Free
-            (Translate is part of Pro), answered before the body is read.
+            `text/plain` `Forbidden`: an `Origin` header from another site.
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
@@ -4391,12 +4328,6 @@ paths:
               schema:
                 type: string
                 const: Forbidden
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ProError"
-              example:
-                error: pro
-                feature: translate
         "404":
           description: The book isn't in the catalogue and isn't one of the caller's own ready private books.
           content:
@@ -4460,7 +4391,7 @@ paths:
       tags: [Read aloud]
       summary: Speak one utterance with the reader's ElevenLabs voice
       description: |
-        A Pro feature (`elevenlabs`), on the reader's own saved ElevenLabs key. The body names a position, never
+        On the reader's own saved ElevenLabs key. The body names a position, never
         text: a book, a 0-based chapter index and either one utterance's exact `[start, end)` span in a page's text
         (as the browser's `utterances()` splits the page) or the chapter's intro ("Chapter 3. Functions."). The server
         loads that chapter from its own pages and speaks what they say there, so a key can only ever speak the books
@@ -4475,11 +4406,9 @@ paths:
         The audio is not streamed: it comes back inside the JSON answer as base64 MP3, never cached. Only a successful
         generation counts towards the hourly limit (in `speech_usage`, per minute).
 
-        Checks, in order: same origin (403), a session (401), the plan (403 `pro`), the body (415, 413, 400), the input
-        (400), the book and chapter (404), the span (400), a saved ElevenLabs key (409 `no_key`), the hourly limit
-        (429), then ElevenLabs.
+        Checks, in order: same origin (403), a session (401), the body (415, 413, 400), the input (400), the book and
+        chapter (404), the span (400), a saved ElevenLabs key (409 `no_key`), the hourly limit (429), then ElevenLabs.
       security: [sessionCookie: []]
-      x-pro-feature: elevenlabs
       x-rate-limit: ["150,000 characters of speech an hour per account, counted per minute (429 rate)"]
       x-outside-services: [ElevenLabs]
       requestBody:
@@ -4539,8 +4468,7 @@ paths:
           description: No session cookie. A cookie-only endpoint, so no `WWW-Authenticate` header is sent.
         "403":
           description: |
-            `text/plain` `Forbidden`: an `Origin` header from another site. JSON `pro`: the account is on Free
-            (ElevenLabs voices are part of Pro), answered before the body is read.
+            `text/plain` `Forbidden`: an `Origin` header from another site.
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
@@ -4549,12 +4477,6 @@ paths:
               schema:
                 type: string
                 const: Forbidden
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ProError"
-              example:
-                error: pro
-                feature: elevenlabs
         "404":
           description: |
             `not_found`: the book isn't in the catalogue or one of the caller's own ready private books, or has no
@@ -4628,7 +4550,7 @@ paths:
       tags: [Ask the book]
       summary: Ask a question about the book up to the reader's page, answered as an NDJSON stream
       description: |
-        A Pro feature (`ask`), on the reader's own saved Anthropic key and chosen model. The server builds the request
+        On the reader's own saved Anthropic key and chosen model. The server builds the request
         from its own copy of the book up to the reader's page (or the whole book with `wholeBook`), the reader's
         highlights in that chapter when `highlights` is true (loaded on the server, never sent by the browser), the
         history and the question, and streams Anthropic's answer back: adaptive thinking, effort medium, at most 16,000
@@ -4640,8 +4562,8 @@ paths:
         No action goes with `highlights: true`. `quiz` and `flashcards` need at least 400 characters of book text in
         the pages they cover (the current chapter so far, or the chapter before it as well under 3,000), else 422.
 
-        Checks, in order, all answered as JSON before the stream starts: same origin (403), a session (401), the plan
-        (403 `pro`), the book (404), the body (415, 413, 400), the position (400), for a quiz or flashcards the amount
+        Checks, in order, all answered as JSON before the stream starts: same origin (403), a session (401), the book
+        (404), the body (415, 413, 400), the position (400), for a quiz or flashcards the amount
         read (422), the hourly limit (429 `limit`), a saved Anthropic key (409), the size (413 `too_long`: the book text
         is estimated at 2.5 characters a token, at most 800,000 tokens). After that the answer is 200 and anything that
         goes wrong arrives as an `error` event in the stream.
@@ -4649,7 +4571,6 @@ paths:
         Audited as `book.asked` (book, models, token counts, stop reason, action, item count), never the question,
         the book text or the answer.
       security: [sessionCookie: []]
-      x-pro-feature: ask
       x-rate-limit: [60 questions an hour per account, quizzes and flashcards included (429 limit)]
       x-outside-services: [Anthropic]
       parameters:
@@ -4756,8 +4677,7 @@ paths:
                 error: signed_out
         "403":
           description: |
-            `text/plain` `Forbidden`: an `Origin` header from another site. JSON `pro`: the account is on Free (Ask
-            the book is part of Pro), answered before the book or the body is read.
+            `text/plain` `Forbidden`: an `Origin` header from another site.
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
@@ -4766,12 +4686,6 @@ paths:
               schema:
                 type: string
                 const: Forbidden
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ProError"
-              example:
-                error: pro
-                feature: ask
         "404":
           description: The book isn't in the catalogue and isn't one of the caller's own ready private books.
           headers:
@@ -5050,11 +4964,7 @@ paths:
         - `sign-out`: ends every session and access token.
         - `role` (with `role`): holds from the account's next request. 409 `last_admin` when it would demote the only
           enabled admin. Setting the role it already has is a 200 with nothing audited.
-        - `grant-pro` / `revoke-pro`: give or take back Pro; 409 `admin` on an admin, who is always Pro. Granting
-          again, or revoking a grant that isn't there, is a 200 that changes nothing.
-        - `delete`: the account and everything that is theirs. A subscription that could still bill them is
-          cancelled at Paddle first, at once; when Paddle can't be reached the account isn't deleted (502
-          `billing`). 409 `last_admin` for the only enabled admin.
+        - `delete`: the account and everything that is theirs. 409 `last_admin` for the only enabled admin.
 
         Checks, in order: 403 foreign origin; 401 without a session cookie (a bearer token is ignored); 404 for a
         member; 404 for a malformed username, before any query; the body (1 KB; 415, 413 or 400 `invalid`) and its
@@ -5063,7 +4973,6 @@ paths:
         `via: 'users page'` and `by`.
       security: [sessionCookie: []]
       x-admin-only: true
-      x-outside-services: [Paddle]
       parameters:
         - $ref: "#/components/parameters/AdminUsername"
       requestBody:
@@ -5117,9 +5026,6 @@ paths:
                       sessions: 0
                       hasKey: false
                       email: none
-                      plan: free
-                      planSource: free
-                      paid: null
                       you: false
                 deleted:
                   value:
@@ -5137,7 +5043,7 @@ paths:
         "409":
           description: |
             `self`: the admin's own account. `last_admin`: the change would leave no enabled admin (disable, role,
-            delete). `admin`: `grant-pro` or `revoke-pro` on an admin.
+            delete).
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
@@ -5152,9 +5058,6 @@ paths:
                 lastAdmin:
                   value:
                     error: last_admin
-                admin:
-                  value:
-                    error: admin
         "413":
           $ref: "#/components/responses/TooLarge"
           description: The body is over 1 KB.
@@ -5162,17 +5065,6 @@ paths:
           $ref: "#/components/responses/NotJson"
         "500":
           $ref: "#/components/responses/Failed"
-        "502":
-          description: A `delete` refused because Paddle couldn't cancel the account's subscription. Nothing changed.
-          headers:
-            Cache-Control:
-              $ref: "#/components/headers/CacheControl"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: billing
 
   /account/users/invites/new:
     post:
@@ -6044,16 +5936,6 @@ components:
             $ref: "#/components/schemas/Error"
           example:
             error: signed_out
-    ProRequiredText:
-      description: The account is on Free and this file is a Pro feature. The body is the Pro notice's heading.
-      headers:
-        Cache-Control:
-          $ref: "#/components/headers/CacheControl"
-      content:
-        text/plain; charset=utf-8:
-          schema:
-            type: string
-          example: Markdown export is part of Pro.
     RateLimited:
       description: The account is over this operation's hourly limit; `retryAt` says when the next one is allowed.
       headers:
@@ -6329,7 +6211,6 @@ components:
               duplicate,
               unavailable,
               failed,
-              admin,
               billing,
               book-too-large,
               busy,
@@ -6348,7 +6229,6 @@ components:
               offset,
               password,
               permission,
-              pro,
               quota,
               rate,
               refused,
@@ -6356,7 +6236,6 @@ components:
               self,
               signed-out,
               stale,
-              subscribed,
               taken,
               too-long,
               too_little,
@@ -6459,16 +6338,13 @@ components:
     Me:
       type: object
       additionalProperties: false
-      required: [username, role, plan, via]
+      required: [username, role, via]
       properties:
         username:
           type: string
         role:
           type: string
           enum: [admin, member]
-        plan:
-          type: string
-          enum: [free, pro]
         via:
           type: string
           enum: [cookie, token]
@@ -6514,17 +6390,6 @@ components:
       properties:
         shelf:
           $ref: "#/components/schemas/Shelf"
-    ProError:
-      type: object
-      additionalProperties: false
-      required: [error, feature]
-      properties:
-        error:
-          type: string
-          const: pro
-        feature:
-          type: string
-          enum: [ask, translate, export, audiobooks, elevenlabs, flashcards]
     RateError:
       type: object
       additionalProperties: false
@@ -7112,7 +6977,7 @@ components:
               pattern: '^\s*(?!sk-ant-)\S{20,300}\s*$'
               description: |
                 Trimmed, then 20–300 characters with no whitespace (`error=shape` otherwise) and not starting with
-                `sk-ant-` (`error=anthropic`). Needs Pro (`error=pro` on Free).
+                `sk-ant-` (`error=anthropic`).
         - title: Delete a key
           type: object
           additionalProperties: false
@@ -7479,8 +7344,8 @@ components:
     BooksPlanQuotaError:
       type: object
       additionalProperties: false
-      required: [error, scope, max, plan]
-      description: The account is at its plan's book limit, besides the starter book.
+      required: [error, scope, max]
+      description: The account is at the book limit.
       properties:
         error:
           type: string
@@ -7490,11 +7355,9 @@ components:
           const: books
         max:
           type: integer
-          enum: [2, 25]
-          description: 2 on Free, 25 on Pro.
-        plan:
-          type: string
-          enum: [free, pro]
+          minimum: 1
+          maximum: 999999999
+          description: The instance's book limit, `LIMIT_BOOKS` (25 when it isn't set).
     BooksPictureRoomError:
       type: object
       additionalProperties: false
@@ -7771,7 +7634,7 @@ components:
     AudiobookStartQuotaError:
       type: object
       additionalProperties: false
-      required: [error, scope, max, plan]
+      required: [error, scope, max]
       properties:
         error:
           type: string
@@ -7783,9 +7646,6 @@ components:
         max:
           type: integer
           enum: [8589934592, 10]
-        plan:
-          type: string
-          enum: [free, pro]
     AudiobookOffsetError:
       type: object
       additionalProperties: false
@@ -8218,7 +8078,7 @@ components:
     HighlightQuotaError:
       type: object
       additionalProperties: false
-      required: [error, scope, max, plan]
+      required: [error, scope, max]
       properties:
         error:
           type: string
@@ -8226,15 +8086,10 @@ components:
         scope:
           type: string
           enum: [book, user]
-          description: |
-            `user`: the account's cap (Free 50, Pro 10,000), checked first. `book`: Pro's 1,000 in one book (on Free
-            the per-book cap is also 50, so it never bites first).
+          description: "`book`: 1,000 in one book, checked first. `user`: 10,000 across the account."
         max:
           type: integer
-          enum: [50, 1000, 10000]
-        plan:
-          type: string
-          enum: [free, pro]
+          enum: [1000, 10000]
     HighlightsFormBody:
       type: object
       additionalProperties: false
@@ -8515,7 +8370,6 @@ components:
           shelves,
           removedBooks,
           speechUsage,
-          subscriptions,
           activity,
         ]
       properties:
@@ -8975,33 +8829,6 @@ components:
               requests:
                 type: integer
                 minimum: 0
-        subscriptions:
-          type: array
-          description: Pro bought through Paddle, without Paddle's ids.
-          items:
-            type: object
-            additionalProperties: false
-            required: [status, cadence, founding, periodEndsAt, cancelAt, canceledAt, createdAt]
-            properties:
-              status:
-                type: string
-                enum: [active, trialing, past_due, paused, canceled]
-              cadence:
-                type: string
-                enum: [month, year]
-              founding:
-                type: boolean
-              periodEndsAt:
-                type: [string, "null"]
-                format: date-time
-              cancelAt:
-                type: [string, "null"]
-                format: date-time
-              canceledAt:
-                type: [string, "null"]
-                format: date-time
-              createdAt:
-                $ref: "#/components/schemas/Timestamp"
         activity:
           type: array
           description: The account's own audit events, newest first.
@@ -9621,7 +9448,7 @@ components:
           properties:
             intent:
               type: string
-              enum: [reset-password, disable, enable, unlock, sign-out, grant-pro, revoke-pro, delete]
+              enum: [reset-password, disable, enable, unlock, sign-out, delete]
         - title: Role
           type: object
           additionalProperties: false
@@ -9632,18 +9459,6 @@ components:
               const: role
             role:
               $ref: "#/components/schemas/AdminRole"
-    AdminPaidLabel:
-      type: object
-      additionalProperties: false
-      required: [cadence, founding, pastDue]
-      properties:
-        cadence:
-          type: string
-          enum: [month, year]
-        founding:
-          type: boolean
-        pastDue:
-          type: boolean
     AdminUserView:
       type: object
       additionalProperties: false
@@ -9658,9 +9473,6 @@ components:
           sessions,
           hasKey,
           email,
-          plan,
-          planSource,
-          paid,
           you,
         ]
       description: An account as the Users page shows it. Never its id, password hash or email address.
@@ -9695,18 +9507,6 @@ components:
         email:
           type: string
           enum: [confirmed, bounced, none]
-        plan:
-          type: string
-          enum: [free, pro]
-        planSource:
-          type: string
-          enum: [admin, paid, given, free]
-          description: An admin is always Pro; a member by subscription, or because an admin gave it.
-        paid:
-          description: How a paid plan is paid; null unless `planSource` is `paid`.
-          oneOf:
-            - $ref: "#/components/schemas/AdminPaidLabel"
-            - type: "null"
         you:
           type: boolean
           description: Whether this is the admin making the request; always false in these answers.
