@@ -4029,9 +4029,10 @@ paths:
       tags: [Sync]
       summary: Save what changed on this device, for sync across devices
       description: |
-        One batch of reading places, listening positions and the reader settings, sent every few seconds while
-        someone reads, when the tab is hidden, when the page is left (a keepalive fetch) and before sign-out. At least
-        one of the three fields; at most 20 reading and 20 listening items. Each item has its own `at`, when the reader
+        One batch of reading places, listening positions, the reader settings and time spent reading, sent every few
+        seconds while someone reads, when the tab is hidden, when the page is left (a keepalive fetch) and before
+        sign-out. At least one of `reading`, `listening`, `settings` and `time`, and `zone` only with `time`; at most
+        20 reading, 20 listening and 20 time items. Each item has its own `at`, when the reader
         did it, in milliseconds since the epoch by the device's clock; an `at` later than the server's clock becomes
         the server's clock, and per item the newest `at` wins against what the account has (a tie keeps the account's).
         Two items in one batch for the same thing keep the newer (the later in the list on a tie).
@@ -8372,7 +8373,9 @@ components:
       additionalProperties: false
       required: []
       minProperties: 1
-      description: At least one of `reading`, `listening` and `settings`.
+      dependentRequired:
+        zone: [time]
+      description: At least one of `reading`, `listening`, `settings` and `time`. `zone` needs `time`.
       properties:
         reading:
           type: array
@@ -8394,6 +8397,46 @@ components:
               $ref: "#/components/schemas/SyncReaderSettings"
             at:
               $ref: "#/components/schemas/SyncAt"
+        time:
+          type: array
+          maxItems: 20
+          description: |
+            Reading and listening time. An item for a day more than 7 days before or 1 day after today (UTC) is
+            skipped.
+          items:
+            $ref: "#/components/schemas/SyncTimeItem"
+        zone:
+          type: string
+          pattern: '^[A-Za-z0-9_+\-/]{1,64}$'
+          description: |
+            The device's time zone, an IANA name the server's `Intl` knows (no `..`), kept for working out the reader's
+            "today". Only with `time`.
+          examples: [Europe/Istanbul]
+    SyncTimeItem:
+      type: object
+      additionalProperties: false
+      required: [id, kind, day, seconds, at]
+      description: |
+        One stretch of reading or listening on one day. The same `id` again keeps the larger `seconds`; with another
+        `day` or `kind` it is skipped, and so is a new stretch on a day that already has 200.
+      properties:
+        id:
+          type: string
+          pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          description: A UUID the device made for this stretch, in either case; stored lowercased.
+        kind:
+          type: string
+          enum: [reading, listening]
+        day:
+          type: string
+          format: date
+          description: The reader's own day, `YYYY-MM-DD`.
+        seconds:
+          type: integer
+          minimum: 1
+          maximum: 14400
+        at:
+          $ref: "#/components/schemas/SyncAt"
     SyncAnswer:
       type: object
       additionalProperties: false
@@ -8405,7 +8448,9 @@ components:
         skipped:
           type: integer
           minimum: 0
-          description: Items left out because their book, page or episode wasn't found for this account.
+          description: |
+            Items left out because their book, page or episode wasn't found for this account, and time items outside
+            their days' window or not saved (see `SyncTimeItem`).
     AccountExportBook:
       type: object
       additionalProperties: false
