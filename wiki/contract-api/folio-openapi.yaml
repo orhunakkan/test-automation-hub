@@ -7290,6 +7290,10 @@ components:
               type: string
               maxLength: 200000
               description: Plain text; line breaks and tabs are kept, other control characters removed.
+            lang:
+              type: string
+              enum: [javascript, typescript, python, sql]
+              description: The code's language, for running it in the reader. Absent for none; anything else is 400.
         - title: Figure
           type: object
           additionalProperties: false
