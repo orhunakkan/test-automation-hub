@@ -1,7 +1,7 @@
 # Folio's HTTP API: every endpoint in src/routes with a server handler, for contract testing by test-automation-hub.
 # Pages (the HTML a browser gets) and TanStack server functions (internal RPC at hashed URLs) are not in it.
 # Hand-written from the handlers; when one of them changes what it takes or answers, change this file in the same
-# commit. docs/accounts.md and docs/features/ are the prose behind it.
+# commit.
 openapi: 3.1.0
 info:
   title: Folio API
@@ -75,9 +75,9 @@ tags:
   - name: Account
     description: Who a request signs in as.
   - name: Shelves
-    description: The account's named shelves of books (docs/features/shelves.md).
+    description: The account's named shelves of books.
   - name: Sign-in
-    description: Signing in and out with a password, and resetting a forgotten one (docs/accounts.md).
+    description: Signing in and out with a password, and resetting a forgotten one.
   - name: Sign-up
     description: Making an account from an emailed or invite link, and confirming an email address.
   - name: Passkeys
@@ -87,37 +87,37 @@ tags:
   - name: API keys
     description: The reader's own Anthropic, OpenAI and ElevenLabs keys, and the models they use.
   - name: Books
-    description: Importing, serving and deleting the account's private books (docs/features/private-books.md).
+    description: Importing, serving and deleting the account's private books.
   - name: Book details
     description: |
-      A private book's cover and details, by hand or from Open Library (docs/features/covers-and-book-details.md).
+      A private book's cover and details, by hand or from Open Library.
   - name: Audiobooks
-    description: Importing and playing the account's audiobooks (docs/features/audiobook-uploads.md).
+    description: Importing and playing the account's audiobooks.
   - name: Removed books
     description: |
-      Hiding catalogue books from the library, and bringing them back (docs/features/removed-books.md). The catalogue
-      is per instance, and dev's is empty.
+      Hiding catalogue books from the library, and bringing them back. The catalogue is per instance, and dev's is
+      empty.
   - name: Repositories
-    description: Reading public GitHub repositories (docs/features/github-repositories.md).
+    description: Reading public GitHub repositories.
   - name: Bookmarks
-    description: Page bookmarks (docs/features/bookmarks.md).
+    description: Page bookmarks.
   - name: Audio bookmarks
-    description: Bookmarks at a moment in an audiobook (docs/features/audio-bookmarks.md).
+    description: Bookmarks at a moment in an audiobook.
   - name: Highlights
-    description: Highlights, their notes and their Markdown exports (docs/features/highlights-and-notes.md).
+    description: Highlights, their notes and their Markdown exports.
   - name: Flashcards
-    description: Flashcards and their reviews (docs/features/flashcards.md).
+    description: Flashcards and their reviews.
   - name: Sync
-    description: Reading places, bookmarks and highlights across devices (docs/features/sync-across-devices.md).
+    description: Reading places, bookmarks and highlights across devices.
   - name: Data export
     description: Downloading everything the account holds.
   - name: Word lookup
-    description: Dictionary and Wikipedia lookups, and translation (docs/features/word-lookup.md).
+    description: Dictionary and Wikipedia lookups, and translation.
   - name: Read aloud
-    description: Read aloud with an ElevenLabs voice (docs/features/read-aloud.md).
+    description: Read aloud with an ElevenLabs voice.
   - name: Ask the book
     description: |
-      Questions about a book, answered with the reader's own Anthropic or OpenAI key (docs/features/ask-the-book.md).
+      Questions about a book, answered with the reader's own Anthropic or OpenAI key.
   - name: Webhooks
     description: Signed events from Resend (mail delivery).
   - name: Users
