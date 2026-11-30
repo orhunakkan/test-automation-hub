@@ -13,7 +13,7 @@ describe('library', () => {
     const bookPage = new BookPage();
     cy.signIn('member');
     cy.memberBookId().then((id) => {
-      cy.visit('/library');
+      libraryPage.open();
       libraryPage.book(`u-${id}`).click();
     });
     bookPage.title().should('have.text', 'Pride and Prejudice');

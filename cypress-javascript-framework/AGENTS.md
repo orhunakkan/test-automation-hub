@@ -76,6 +76,12 @@ Follows Cypress's [best practices](https://docs.cypress.io/app/core-concepts/bes
 - Only the sign-in tests (`cypress/e2e/ui/sign-in.cy.js`) go through the form, because the form is what they test.
 - **Access tokens (API specs only):** Folio also accepts `Authorization: Bearer <token>` on `/api/me`, the `/api/tokens` endpoints and the shelves endpoints. `cy.createToken('member')` (`cypress/support/commands.js`) yields a token from `POST /api/tokens` (JSON `username`, `password`, `name`, `expiresInDays: 1`; no `Origin` needed, `log: false`) and throws if that fails. A spec sends it in `headers` on each `cy.request` and calls `cy.revokeToken(token)` in `afterEach`. Only the token-creation spec (`cypress/e2e/api/tokens.cy.js`) calls `POST /api/tokens` itself, because creating is what it tests. Unlike the cookie, `cy.request` doesn't send it on its own. An account can have only 10 live tokens, so a token that isn't revoked holds a slot until it expires.
 
+## Wait for hydration
+
+Before a test clicks or types on a page, open it with the page object's `open()` (`open(path)` on `BookPage` and `ReaderPage`), which waits for `<html data-hydrated="true">`. Don't use `cy.visit` and then interact.
+
+Firefox fires `load` before the route's code chunk has arrived. A click or a form submit in that window starts a navigation that aborts the chunk's download, and TanStack Router answers the failed import (`error loading dynamically imported module`) by reloading the page, which throws the action away: the sign-in form comes back empty, or the reader stays on page 1. This was issue #3. A test that only reads the page, or runs an accessibility scan (which waits for hydration itself), can navigate directly.
+
 ## The member's book
 
 Folio has no public books: a signed-out library is empty, and each account reads only the books it imported. The library, book, reader and contents-drawer specs therefore call `cy.signIn('member')` and use the member's own Pride and Prejudice.
