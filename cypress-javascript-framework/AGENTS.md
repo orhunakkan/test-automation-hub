@@ -48,7 +48,7 @@ cypress/
 │   ├── a11y/        # accessibility specs (*.cy.js)
 │   ├── api/         # HTTP API specs (*.cy.js)
 │   └── ui/          # browser end-to-end specs (*.cy.js)
-├── fixtures/        # static test data
+├── fixtures/        # static test data: pride-and-prejudice.json, the member's book
 ├── pages/           # page objects
 └── support/
     ├── e2e.js       # loaded before every spec
@@ -60,7 +60,7 @@ cypress.config.js
 
 Locate every element with `cy.get('[data-testid=…]')`. Cypress's [selector best practices](https://docs.cypress.io/app/core-concepts/best-practices#Selecting-Elements) rate data attributes "Always", above `cy.contains` and `cy.getByRole` ("Depends"), and Folio gives every element a test touches a `data-testid` (see its `docs/conventions.md`, "Test ids"):
 
-- Repeated items share one id and carry their key in `data-key`: `cy.get('[data-testid=book-card][data-key=pride-and-prejudice]')`.
+- Repeated items share one id and carry their key in `data-key`: `cy.get('[data-testid=book-card][data-key=u-<id>]')`.
 - A component Folio renders twice, such as `account-menu` in the sidebar and the phone-width top bar, keeps one id; add `.filter(':visible')`.
 - Check text in the spec with an assertion, such as `.should('have.text', 'Library')`, not in the locator.
 - Lint enforces it: `cy.get` takes only a `data-testid` selector or an `@alias`, and `cy.contains`, `cy.getByRole` and XPath are errors.
@@ -75,6 +75,14 @@ Follows Cypress's [best practices](https://docs.cypress.io/app/core-concepts/bes
 - `cy.session` clears the page, so `cy.visit` after `cy.signIn`.
 - Only the sign-in tests (`cypress/e2e/ui/sign-in.cy.js`) go through the form, because the form is what they test.
 - **Access tokens (API specs only):** Folio also accepts `Authorization: Bearer <token>` on `/api/me`, the `/api/tokens` endpoints and the shelves endpoints. `cy.createToken('member')` (`cypress/support/commands.js`) yields a token from `POST /api/tokens` (JSON `username`, `password`, `name`, `expiresInDays: 1`; no `Origin` needed, `log: false`) and throws if that fails. A spec sends it in `headers` on each `cy.request` and calls `cy.revokeToken(token)` in `afterEach`. Only the token-creation spec (`cypress/e2e/api/tokens.cy.js`) calls `POST /api/tokens` itself, because creating is what it tests. Unlike the cookie, `cy.request` doesn't send it on its own. An account can have only 10 live tokens, so a token that isn't revoked holds a slot until it expires.
+
+## The member's book
+
+Folio has no public books: a signed-out library is empty, and each account reads only the books it imported. The library, book, reader and contents-drawer specs therefore call `cy.signIn('member')` and use the member's own Pride and Prejudice.
+
+- **`cy.memberBookId()`** (`cypress/support/commands.js`): yields the book's id. It requests `/account/books`, finds the `my-books-open` link with the title (parsed with `DOMParser`, without visiting the page) and, only when it's missing, imports `cypress/fixtures/pride-and-prejudice.json` (chapter 1, two pages) with `POST /account/books/new`, `POST /account/books/<id>/chapters/<position>` and `POST /account/books/<id>/finish`, sending the `Origin` header. Call it after `cy.signIn('member')`. Specs open `/account/books/<id>` and `/read/u-<id>/chapter-1`, and the library card is `[data-key=u-<id>]`.
+- The book is kept between runs, because Folio allows only 10 imports an hour. Don't delete it in a spec.
+- **Reading position:** the member's place in the book syncs through Folio, so the book page's button says "Continue reading" and opens the saved page once any run has turned a page. "start reading" accepts either. Opening `/read/u-<id>/chapter-1` always shows page 1.
 
 ## Accessibility
 

@@ -1,6 +1,6 @@
 export class BookPage {
   title() {
-    return cy.get('[data-testid=book-title]');
+    return cy.get('[data-testid=private-book-title]');
   }
 
   startReading() {

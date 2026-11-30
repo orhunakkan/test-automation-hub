@@ -91,3 +91,24 @@ Cypress.Commands.add('axeViolations', () => {
       ),
     );
 });
+
+const importBook = (content) => {
+  const headers = { Origin: new URL(Cypress.config('baseUrl')).origin };
+  return cy.request({ method: 'POST', url: '/account/books/new', body: content.book, headers, log: false }).then(({ body: { id } }) => {
+    content.chapters.forEach((chapter, position) => {
+      cy.request({ method: 'POST', url: `/account/books/${id}/chapters/${position}`, body: chapter, headers, log: false });
+    });
+    cy.request({ method: 'POST', url: `/account/books/${id}/finish`, headers, log: false });
+    return cy.wrap(id, { log: false });
+  });
+};
+
+Cypress.Commands.add('memberBookId', () => {
+  cy.fixture('pride-and-prejudice.json').then((content) =>
+    cy.request({ url: '/account/books', log: false }).then(({ body }) => {
+      const links = new DOMParser().parseFromString(body, 'text/html').querySelectorAll('[data-testid=my-books-open]');
+      const found = [...links].find((link) => link.textContent === content.book.title);
+      return found ? found.dataset.key : importBook(content);
+    }),
+  );
+});

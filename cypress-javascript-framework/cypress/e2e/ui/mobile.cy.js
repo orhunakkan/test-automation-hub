@@ -36,7 +36,8 @@ describe('Pixel 10 Pro', { browser: { family: 'chromium' } }, () => {
 
   it('reader uses a contents drawer', () => {
     const readerPage = new ReaderPage();
-    readerPage.open('/read/pride-and-prejudice/chapter-1');
+    cy.signIn('member');
+    cy.memberBookId().then((id) => readerPage.open(`/read/u-${id}/chapter-1`));
     readerPage.openContents();
     readerPage.contentsDrawer().should('be.visible');
     readerPage.contentsClose().should('be.visible');
@@ -65,7 +66,8 @@ describe('Galaxy Tab S9', { browser: { family: 'chromium' } }, () => {
 
   it('reader uses a contents drawer', () => {
     const readerPage = new ReaderPage();
-    readerPage.open('/read/pride-and-prejudice/chapter-1');
+    cy.signIn('member');
+    cy.memberBookId().then((id) => readerPage.open(`/read/u-${id}/chapter-1`));
     readerPage.openContents();
     readerPage.contentsDrawer().should('be.visible');
     readerPage.contentsClose().should('be.visible');

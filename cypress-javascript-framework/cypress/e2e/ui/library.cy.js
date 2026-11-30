@@ -11,18 +11,24 @@ describe('library', () => {
   it('library opens a book', () => {
     const libraryPage = new LibraryPage();
     const bookPage = new BookPage();
-    cy.visit('/library');
-    libraryPage.book('pride-and-prejudice').click();
+    cy.signIn('member');
+    cy.memberBookId().then((id) => {
+      cy.visit('/library');
+      libraryPage.book(`u-${id}`).click();
+    });
     bookPage.title().should('have.text', 'Pride and Prejudice');
-    bookPage.startReading().should('have.text', 'Start reading');
+    bookPage.startReading().should('be.visible');
   });
 
   it('search finds a book', () => {
     const libraryPage = new LibraryPage();
-    libraryPage.open();
-    libraryPage.search('pride');
-    libraryPage.searchBox().should('have.value', 'pride');
-    libraryPage.book('pride-and-prejudice').should('be.visible');
+    cy.signIn('member');
+    cy.memberBookId().then((id) => {
+      libraryPage.open();
+      libraryPage.search('pride');
+      libraryPage.searchBox().should('have.value', 'pride');
+      libraryPage.book(`u-${id}`).should('be.visible');
+    });
     libraryPage.count().should('have.text', 'Showing 1 book');
   });
 

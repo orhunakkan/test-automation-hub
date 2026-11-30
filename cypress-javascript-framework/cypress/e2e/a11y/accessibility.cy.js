@@ -14,14 +14,16 @@ describe('accessibility', () => {
 
   it('book page is accessible', () => {
     const bookPage = new BookPage();
-    cy.visit('/library/jane-austen/pride-and-prejudice');
+    cy.signIn('member');
+    cy.memberBookId().then((id) => cy.visit(`/account/books/${id}`));
     bookPage.title().should('have.text', 'Pride and Prejudice');
     cy.axeViolations().should('deep.equal', []);
   });
 
   it('reader is accessible', () => {
     const readerPage = new ReaderPage();
-    readerPage.open('/read/pride-and-prejudice/chapter-1');
+    cy.signIn('member');
+    cy.memberBookId().then((id) => readerPage.open(`/read/u-${id}/chapter-1`));
     readerPage.pageLabel().should('contain.text', 'Chapter 1 · Page 1 of');
     cy.axeViolations().should('deep.equal', []);
   });
