@@ -28,9 +28,9 @@ info:
     same-origin`), else a plain-text 403. Admin-only operations answer a member with 404, so a member learns nothing.
 
     **Gates and limits** are on each operation as vendor extensions, and in its description: `x-admin-only`,
-    `x-rate-limit`, `x-quota` and `x-outside-services` (Anthropic, ElevenLabs, Wikimedia, Open Library, Resend). Every
-    account has the same limits. The numbers in `x-quota` are the defaults: an operator sets the book, article, audio
-    and picture limits for the whole instance with the `LIMIT_*` settings.
+    `x-rate-limit`, `x-quota` and `x-outside-services` (Anthropic, OpenAI, ElevenLabs, Wikimedia, Open Library,
+    Resend). Every account has the same limits. The numbers in `x-quota` are the defaults: an operator sets the book,
+    article, audio and picture limits for the whole instance with the `LIMIT_*` settings.
 
     **Form posts.** Pages that are also form targets (`/login`, `/signup`, `/account`, `/account/api-keys` and others)
     take `application/x-www-form-urlencoded` or `multipart/form-data` and answer with a `303` whose `Location` carries
@@ -82,7 +82,7 @@ tags:
   - name: Account settings
     description: The account page's forms (password, sessions, tokens, passkeys, email, deleting the account).
   - name: API keys
-    description: The reader's own Anthropic and ElevenLabs keys, and the models they use.
+    description: The reader's own Anthropic, OpenAI and ElevenLabs keys, and the models they use.
   - name: Books
     description: Importing, serving and deleting the account's private books (docs/features/private-books.md).
   - name: Book details
@@ -113,7 +113,8 @@ tags:
   - name: Read aloud
     description: Read aloud with an ElevenLabs voice (docs/features/read-aloud.md).
   - name: Ask the book
-    description: Questions about a book, answered with the reader's own Anthropic key (docs/features/ask-the-book.md).
+    description: |
+      Questions about a book, answered with the reader's own Anthropic or OpenAI key (docs/features/ask-the-book.md).
   - name: Webhooks
     description: Signed events from Resend (mail delivery).
   - name: Users
@@ -1404,20 +1405,25 @@ paths:
         Order of checks: a foreign `Origin` (or, without one, no `Sec-Fetch-Site: same-origin`) is 403; then no live
         session goes to `/login?next=%2Faccount%2Fapi-keys`; then a body that isn't a form is `?error=invalid`.
 
-        - `model` (the model Ask the book uses with the Anthropic key): an id not in the list → `?error=invalid#model`;
+        - `model` (the Claude or GPT model Ask the book and Translate use, with its provider's key): an id not in the
+          list → `?error=invalid#model`;
           saved → `?status=model-saved#model`; a database failure → `?error=failed#model`. Not counted against the
           key limit.
         - `speech-model` (the ElevenLabs voice model for read aloud): the same, answered with
           `?<code>&provider=elevenlabs#speech-model` (`error=invalid`, `status=speech-model-saved`, `error=failed`).
-        - Anything else needs `provider` to be `anthropic` or `elevenlabs`, else `?error=invalid` (no provider, no
-          fragment). Then the key limit: 10 `api_key.saved`, `api_key.deleted` and `api_key.rejected` events in the
-          last hour, both providers together, answer `error=limit` for every intent below, deletes included. Then:
+        - Anything else needs `provider` to be `anthropic`, `openai` or `elevenlabs`, else `?error=invalid` (no
+          provider, no fragment). Then the key limit: 10 `api_key.saved`, `api_key.deleted` and `api_key.rejected`
+          events in the last hour, all providers together, answer `error=limit` for every intent below, deletes
+          included. Then:
           - `save`: the key is trimmed, then shape-checked before anything leaves the server: Anthropic needs
-            `sk-ant-`, 20–300 characters, no whitespace (`error=shape`); ElevenLabs needs 20–300 characters, no
-            whitespace (`error=shape`), and not an `sk-ant-` key (`error=anthropic`). Then the
-            provider checks it (10 s, no redirects): Anthropic `GET {ANTHROPIC_API_BASE}/v1/models?limit=1` with
-            `x-api-key`, ElevenLabs `GET {ELEVENLABS_API_BASE}/v2/voices?page_size=1` with `xi-api-key`. 200 saves it
-            → `status=saved`; Anthropic 401/403 or ElevenLabs 401 → `error=rejected`; ElevenLabs 403 (the key can't
+            `sk-ant-`, 20–300 characters, no whitespace (`error=openai` for an OpenAI-shaped key, else
+            `error=shape`); OpenAI needs `sk-` but not `sk-ant-`, 20–300 characters, no whitespace (`error=anthropic`
+            for an `sk-ant-` key, else `error=shape`); ElevenLabs needs 20–300 characters, no whitespace
+            (`error=shape`), and not an `sk-ant-` key (`error=anthropic`). Then the provider checks it (10 s, no
+            redirects): Anthropic `GET {ANTHROPIC_API_BASE}/v1/models?limit=1` with `x-api-key`, OpenAI
+            `GET {OPENAI_API_BASE}/v1/models` with `Authorization: Bearer`, ElevenLabs
+            `GET {ELEVENLABS_API_BASE}/v2/voices?page_size=1` with `xi-api-key`. 200 saves it → `status=saved`;
+            Anthropic or OpenAI 401/403, or ElevenLabs 401 → `error=rejected`; ElevenLabs 403 (the key can't
             read voices) → `error=permission` (both audited as `api_key.rejected`, so they count towards the limit);
             any other status, a timeout or a network error → `error=unavailable`. Saving replaces any earlier key of
             that provider.
@@ -1431,9 +1437,9 @@ paths:
       security: [sessionCookie: []]
       x-rate-limit:
         - >-
-          10 key saves, replaces, deletes and rejected keys an hour per account, both providers together; models
+          10 key saves, replaces, deletes and rejected keys an hour per account, all providers together; models
           aren't counted (303 error=limit)
-      x-outside-services: [Anthropic, ElevenLabs]
+      x-outside-services: [Anthropic, OpenAI, ElevenLabs]
       requestBody:
         required: true
         description: A form post. The handler sets no byte cap of its own. Values are strings.
@@ -4289,24 +4295,26 @@ paths:
     post:
       operationId: translateText
       tags: [Word lookup]
-      summary: Translate a word in its sentence, or a passage, on the reader's own Anthropic key
+      summary: Translate a word in its sentence, or a passage, on the reader's own Anthropic or OpenAI key
       description: |
-        One non-streamed Anthropic Messages request with the reader's own saved key and chosen model: adaptive
-        thinking, effort low, at most 1,000 output tokens, 30 s, server-side fallbacks on
-        (beta `server-side-fallback-2026-07-01`), aborted when the browser goes away. It sends the text, the sentence
-        (for a term), and the book's title and language, never the book's text.
+        One non-streamed request to the chosen model's provider, with the reader's own saved key for it, 30 s, aborted
+        when the browser goes away. For Claude, an Anthropic Messages request: adaptive thinking, effort low, at most
+        1,000 output tokens, server-side fallbacks on (beta `server-side-fallback-2026-07-01`). For GPT, an OpenAI
+        Responses request: reasoning effort low, at most 4,000 output tokens, not stored. It sends the text, the
+        sentence (for a term), and the book's title and language, never the book's text.
 
         A `text` that normalises to a term (1 to 60 characters, 1 to 3 words, with a letter) is translated as that
         term with its `context` sentence; anything longer is a passage, translated as sent with its paragraphs, and
         `context` is ignored.
 
         Checks, in order: same origin (403), a session (401), the body (415, 413, 400), the input (400), the book
-        (404), a saved Anthropic key (409 `no_key`), the hourly limit (429), then Anthropic. Every
+        (404), a saved key for the chosen model's provider (409 `no_key`), the hourly limit (429), then the provider.
+        Every
         request past the limit check is audited as `word.translated` (book, kind, target, model, tokens, error code);
         never the text or the translation.
       security: [sessionCookie: []]
       x-rate-limit: [120 translations an hour per account (429 rate)]
-      x-outside-services: [Anthropic]
+      x-outside-services: [Anthropic, OpenAI]
       requestBody:
         required: true
         description: At most 8 KB.
@@ -4364,7 +4372,9 @@ paths:
               example:
                 error: not_found
         "409":
-          description: The account has no Anthropic key saved (API keys, on the account page).
+          description: |
+            The account has no key saved for the chosen model's provider, Anthropic or OpenAI (API keys, on the account
+            page).
           content:
             application/json:
               schema:
@@ -4382,10 +4392,10 @@ paths:
           $ref: "#/components/responses/Failed"
         "502":
           description: |
-            Anthropic refused or failed. `key_rejected`: it answered 401 or 403, the saved key no longer works.
-            `billing`: 402, a billing problem on the reader's Anthropic account. `refused`: the model declined
-            (stop reason `refusal`). `failed`: anything else, including an empty answer, the 30 s deadline, or the
-            browser going away mid-request.
+            The provider, Anthropic or OpenAI, refused or failed. `key_rejected`: it answered 401 or 403, the saved key
+            no longer works. `billing`: 402, a billing problem on the reader's account with the provider. `refused`: the
+            model declined (stop reason `refusal`). `failed`: anything else, including an empty answer, the 30 s
+            deadline, or the browser going away mid-request.
           content:
             application/json:
               schema:
@@ -4404,7 +4414,7 @@ paths:
                   value:
                     error: failed
         "503":
-          description: Anthropic answered 429 or 529, or reported itself overloaded.
+          description: The provider answered 429 (or Anthropic 529), or reported itself overloaded.
           content:
             application/json:
               schema:
@@ -4578,12 +4588,13 @@ paths:
       tags: [Ask the book]
       summary: Ask a question about the book up to the reader's page, answered as an NDJSON stream
       description: |
-        On the reader's own saved Anthropic key and chosen model. The server builds the request
-        from its own copy of the book up to the reader's page (or the whole book with `wholeBook`), the reader's
-        highlights in that chapter when `highlights` is true (loaded on the server, never sent by the browser), the
-        history and the question, and streams Anthropic's answer back: adaptive thinking, effort medium, at most 16,000
-        output tokens, server-side fallbacks on (beta `server-side-fallback-2026-07-01`). The upstream request is
-        aborted when the browser goes away.
+        On the reader's chosen model, with their own saved key for its provider, Anthropic or OpenAI. The server builds
+        the request from its own copy of the book up to the reader's page (or the whole book with `wholeBook`), the
+        reader's highlights in that chapter when `highlights` is true (loaded on the server, never sent by the
+        browser), the history and the question, and streams the provider's answer back. For Claude: adaptive thinking,
+        effort medium, at most 16,000 output tokens, server-side fallbacks on (beta `server-side-fallback-2026-07-01`),
+        the book as cited documents. For GPT: reasoning effort medium, at most 16,000 output tokens, not stored, the
+        book as plain text, so there are no citations. The upstream request is aborted when the browser goes away.
 
         An `action` is a fixed request from one of the reader's buttons: `explain` and `define` are about the `quote`
         (which they need); `summary`, `recap`, `quiz` and `flashcards` are about the pages read (they refuse a quote).
@@ -4592,15 +4603,15 @@ paths:
 
         Checks, in order, all answered as JSON before the stream starts: same origin (403), a session (401), the book
         (404), the body (415, 413, 400), the position (400), for a quiz or flashcards the amount
-        read (422), the hourly limit (429 `limit`), a saved Anthropic key (409), the size (413 `too_long`: the book text
-        is estimated at 2.5 characters a token, at most 800,000 tokens). After that the answer is 200 and anything that
-        goes wrong arrives as an `error` event in the stream.
+        read (422), the hourly limit (429 `limit`), a saved key for the model's provider (409), the size (413
+        `too_long`: the book text is estimated at 2.5 characters a token, at most 800,000 tokens). After that the
+        answer is 200 and anything that goes wrong arrives as an `error` event in the stream.
 
         Audited as `book.asked` (book, models, token counts, stop reason, action, item count), never the question,
         the book text or the answer.
       security: [sessionCookie: []]
       x-rate-limit: [60 questions an hour per account, quizzes and flashcards included (429 limit)]
-      x-outside-services: [Anthropic]
+      x-outside-services: [Anthropic, OpenAI]
       parameters:
         - name: book
           in: path
@@ -4645,7 +4656,7 @@ paths:
 
             - A question or a prose action: any number of `text` events (pieces of the answer to append) with
               `citation` events among them (each sent right after the text of the block it cites), then `done`, or
-              `error` if Anthropic fails part way.
+              `error` if the provider fails part way.
             - `quiz` or `flashcards`: no `text` or `citation`; once the message has ended, one `quiz` event (3 to 5
               questions) or `cards` event (4 to 10 cards), then `done`. An answer that doesn't keep to the format ends
               with `error` `bad_format` instead of both. A refusal (stop reason `refusal`) ends with just `done`.
@@ -4683,7 +4694,7 @@ paths:
                     type: done
                     stop: end_turn
                 error:
-                  summary: The last line when Anthropic failed
+                  summary: The last line when the provider failed
                   value:
                     type: error
                     code: key_rejected
@@ -4728,7 +4739,7 @@ paths:
               example:
                 error: not_found
         "409":
-          description: The account has no Anthropic key saved.
+          description: The account has no key saved for the chosen model's provider, Anthropic or OpenAI.
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
@@ -9569,7 +9580,9 @@ components:
               const: done
             stop:
               type: string
-              description: Anthropic's stop reason (`end_turn`, `max_tokens`, `refusal`, ...).
+              description: |
+                Anthropic's stop reason (`end_turn`, `max_tokens`, `refusal`, ...); a GPT answer's end is mapped to the
+                same names.
               examples: [end_turn]
         - title: error
           type: object
@@ -9583,7 +9596,7 @@ components:
               type: string
               enum: [key_rejected, billing, busy, too_long, bad_format, failed]
               description: |
-                `key_rejected`: Anthropic answered 401 or 403. `billing`: 402. `busy`: 429, 529 or an overloaded or
+                `key_rejected`: the provider answered 401 or 403. `billing`: 402. `busy`: 429, 529 or an overloaded or
                 rate-limit error mid-stream. `too_long`: 413, or a 400 saying the prompt is too long. `bad_format`: a
                 quiz or flashcards answer that didn't keep to the format. `failed`: anything else.
     ResendMailEvent:
@@ -9696,7 +9709,7 @@ components:
           description: Live sessions seen in the last 7 days.
         hasKey:
           type: boolean
-          description: Whether the account has saved an Anthropic API key.
+          description: Whether the account has saved an API key, of any provider.
         email:
           type: string
           enum: [confirmed, bounced, none]
