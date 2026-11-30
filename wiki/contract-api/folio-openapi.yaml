@@ -58,6 +58,16 @@ info:
     `u-<uuid>` and readable only by that account. The catalogue is per instance, and dev's is empty: there every book
     is private, and a catalogue slug is one the instance doesn't know. A slug the instance doesn't know is 404, whether
     it's a catalogue slug outside its catalogue or another account's private book.
+
+    **Not covered.** Folio serves 15 operations this spec doesn't describe:
+
+    - Articles: `POST /account/articles`, `POST /account/articles/fetch` and `POST /account/articles/picture`.
+    - Notes: `POST /account/notes`, `POST /account/notes/{id}`, `POST /account/notes/{id}/delete`,
+      `GET /account/notes/{id}/page` and `POST /account/notes/page-color`.
+    - Ask prompts: `POST /account/prompts/new` and `POST /account/prompts/{id}`.
+    - Ratings: `POST /account/ratings`.
+    - Reading stats: `POST /account/stats/finished` and `POST /account/stats/goal`.
+    - Offline repositories: `GET` and `POST /account/repos/{id}/offline`.
   license:
     name: MIT
     identifier: MIT
