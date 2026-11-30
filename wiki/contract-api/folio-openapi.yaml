@@ -8122,10 +8122,10 @@ components:
     HighlightNote:
       description: |
         Cleaned before it is stored (Unicode NFC, control characters but line breaks and tabs removed, trimmed), then
-        at most 5,000 characters (code points). Null, or empty after cleaning, is no note.
+        at most 5,000 characters (code points). Null, or empty after cleaning, is no note. The raw string has no cap of
+        its own besides the body's.
       oneOf:
         - type: string
-          maxLength: 20000
         - type: "null"
     HighlightCreateBody:
       type: object
