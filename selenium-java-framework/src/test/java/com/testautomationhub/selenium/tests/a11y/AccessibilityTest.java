@@ -10,6 +10,7 @@ import com.testautomationhub.selenium.pages.SignInPage;
 import com.testautomationhub.selenium.support.Accessibility;
 import com.testautomationhub.selenium.support.BrowserTest;
 import com.testautomationhub.selenium.support.Config;
+import com.testautomationhub.selenium.support.MemberBook;
 import com.testautomationhub.selenium.support.SignIn;
 import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
@@ -31,8 +32,9 @@ class AccessibilityTest extends BrowserTest {
   @DisplayName("book page is accessible")
   void bookPageIsAccessible() {
     BookPage bookPage = new BookPage(driver);
-    driver.get(Config.get("baseUrl") + "/library/jane-austen/pride-and-prejudice");
-    assertThat(bookPage.title().getText()).isEqualTo("Pride and Prejudice");
+    SignIn.as(driver, "member");
+    driver.get(Config.get("baseUrl") + "/account/books/" + MemberBook.id(driver));
+    assertThat(bookPage.title().getText()).isEqualTo(MemberBook.TITLE);
     assertThat(Accessibility.violations(driver)).isEmpty();
   }
 
@@ -40,7 +42,8 @@ class AccessibilityTest extends BrowserTest {
   @DisplayName("reader is accessible")
   void readerIsAccessible() {
     ReaderPage readerPage = new ReaderPage(driver);
-    readerPage.open("/read/pride-and-prejudice/chapter-1");
+    SignIn.as(driver, "member");
+    readerPage.open("/read/u-" + MemberBook.id(driver) + "/chapter-1");
     new WebDriverWait(driver, Duration.ofSeconds(10))
         .until(d -> readerPage.pageLabel().isDisplayed());
     assertThat(readerPage.pageLabel().getText()).contains("Chapter 1 · Page 1 of");

@@ -47,13 +47,14 @@ Before you finish a change, run `./mvnw spotless:apply` and the tests you touche
 
 ```
 src/test/java/com/testautomationhub/selenium/
-├── support/   # Config (settings lookup), DriverFactory (creates the WebDriver), Device (mobile viewports), BrowserTest (base class: a fresh driver per test), SignIn (API sign-in), AccessToken (bearer tokens for API tests), Accessibility (axe scans)
+├── support/   # Config (settings lookup), DriverFactory (creates the WebDriver), Device (mobile viewports), BrowserTest (base class: a fresh driver per test), SignIn (API sign-in), AccessToken (bearer tokens for API tests), MemberBook (the member's book), Accessibility (axe scans)
 ├── pages/     # page objects
 └── tests/
     ├── a11y/  # accessibility tests
     ├── api/   # HTTP API tests, with REST Assured and no browser
     └── e2e/   # browser end-to-end tests
 src/test/resources/config.properties   # default settings
+src/test/resources/pride-and-prejudice.json   # the member's book
 ```
 
 ## Signing in
@@ -64,6 +65,14 @@ Follows Selenium's [Generating application state](https://www.selenium.dev/docum
 - **A fresh session per test,** with no cached sessions, following Selenium's [Avoid sharing state](https://www.selenium.dev/documentation/test_practices/encouraged/avoid_sharing_state/) and one new driver per test. A test that signs out ends only its own session.
 - Only the sign-in tests (`SignInTest`) go through the form, because the form is what they test.
 - **Access tokens (API tests only):** Folio also accepts `Authorization: Bearer <token>` on `/api/me`, the `/api/tokens` endpoints and the shelves endpoints. `AccessToken.create("member")` (`support/AccessToken.java`) gets one from `POST /api/tokens` with REST Assured (a `Map` body of `username`, `password`, `name`, `expiresInDays: 1`; no `Origin` needed) and throws if that fails. A test sends it with `.auth().oauth2(token)` and calls `AccessToken.revoke(token)` in `@AfterEach`. Only `TokensTest` calls `POST /api/tokens` itself, because creating is what it tests. Build JSON bodies that hold credentials from a `Map`, never by joining strings, so any character in a password is escaped. An account can have only 10 live tokens, so a token that isn't revoked holds a slot until it expires.
+
+## The member's book
+
+Folio has no public books: a signed-out library is empty, and each account reads only the books it imported. The library, book, reader and contents-drawer tests therefore call `SignIn.as(driver, "member")` and use the member's own Pride and Prejudice.
+
+- **`MemberBook.id(driver)`** (`support/MemberBook.java`): returns the book's id, looked up once per run and cached. It opens `/account/books` (`pages/MyBooksPage.java`) in the signed-in browser, finds the `my-books-open` link with the title and, only when it's missing, imports `src/test/resources/pride-and-prejudice.json` (chapter 1, two pages) with REST Assured: `POST /account/books/new`, `POST /account/books/<id>/chapters/<position>` and `POST /account/books/<id>/finish`, with a session cookie from `SignIn.sessionCookie("member")` and the `Origin` header. Call it after `SignIn.as`, before navigating, because it may load a page. Tests open `/account/books/<id>` and `/read/u-<id>/chapter-1`, and the library card is `[data-key=u-<id>]`. `MemberBook.TITLE` is the title.
+- The book is kept between runs, because Folio allows only 10 imports an hour. Don't delete it in a test.
+- **Reading position:** the member's place in the book syncs through Folio, so the book page's button says "Continue reading" and opens the saved page once any run has turned a page. "start reading" accepts either. Opening `/read/u-<id>/chapter-1` always shows page 1.
 
 ## Accessibility
 
@@ -117,7 +126,7 @@ Adapted from Selenium's own guidance for AI agents.
 - Headless is an argument (`--headless=new` for Chromium, `-headless` for Firefox). `setHeadless` was removed.
 - Timeouts and waits take a `java.time.Duration`.
 - Never use `Thread.sleep`. Use an explicit wait for the condition the next line depends on. Don't mix implicit and explicit waits. When a test is flaky, find the condition that wasn't true yet instead of raising timeouts.
-- Locate with `driver.findElement(By...)`; the `findElementBy*` helpers were removed. Locate every element by its `data-testid`, as CSS on a stable attribute: `By.cssSelector("[data-testid=sign-in]")`. Folio gives every element a test touches one (see its `docs/conventions.md`, "Test ids"). Repeated items carry their key in `data-key` (`[data-testid=book-card][data-key=pride-and-prejudice]`), and a component Folio renders twice keeps one id, so pick the displayed one. Declare locators separately from actions.
+- Locate with `driver.findElement(By...)`; the `findElementBy*` helpers were removed. Locate every element by its `data-testid`, as CSS on a stable attribute: `By.cssSelector("[data-testid=sign-in]")`. Folio gives every element a test touches one (see its `docs/conventions.md`, "Test ids"). Repeated items carry their key in `data-key` (`[data-testid=book-card][data-key=u-<id>]`), and a component Folio renders twice keeps one id, so pick the displayed one. Declare locators separately from actions.
 - Checkstyle enforces it: any `By` locator other than `By.cssSelector("[data-testid=…]")`, written in place, fails the build. The rule is in `checkstyle.xml`, and the check runs in Maven's `validate` phase, so `./mvnw test` and CI run it too.
 - Page objects hold locators and actions; assertions belong in the tests.
 - One fresh driver per test. End it with `quit()` in teardown, not `close()`. Don't share drivers between tests.

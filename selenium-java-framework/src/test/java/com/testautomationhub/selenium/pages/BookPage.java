@@ -6,7 +6,7 @@ import org.openqa.selenium.WebElement;
 
 public class BookPage {
 
-  private static final By TITLE = By.cssSelector("[data-testid=book-title]");
+  private static final By TITLE = By.cssSelector("[data-testid=private-book-title]");
   private static final By START_READING = By.cssSelector("[data-testid=book-start-reading]");
 
   private final WebDriver driver;
