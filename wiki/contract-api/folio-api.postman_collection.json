@@ -27738,7 +27738,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 303', () => pm.response.to.have.status(303));",
-                  "pm.test('goes to the library', () => pm.expect(pm.response.headers.get('Location')).to.eql('/library'));"
+                  "pm.test('goes to the home page', () => pm.expect(pm.response.headers.get('Location')).to.eql('/'));"
                 ]
               }
             }
