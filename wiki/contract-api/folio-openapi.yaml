@@ -8391,7 +8391,13 @@ components:
           listeningPlaces,
           shelves,
           removedBooks,
+          ratings,
+          askPrompts,
+          notes,
           speechUsage,
+          readingTime,
+          finishedBooks,
+          readingGoals,
           activity,
         ]
       properties:
@@ -8411,7 +8417,19 @@ components:
           type: object
           additionalProperties: false
           required:
-            [username, role, createdAt, passwordChangedAt, aiModel, speechModel, email, emailVerifiedAt, emailBouncedAt]
+            [
+              username,
+              role,
+              createdAt,
+              passwordChangedAt,
+              aiModel,
+              speechModel,
+              notesPageColor,
+              email,
+              emailVerifiedAt,
+              emailBouncedAt,
+              timeZone,
+            ]
           properties:
             username:
               type: string
@@ -8428,6 +8446,10 @@ components:
             speechModel:
               type: string
               description: The read-aloud model the account uses (the default when none is chosen).
+            notesPageColor:
+              type: string
+              enum: [light, dark, auto]
+              description: The page colour notes are drawn on; `auto` when none is chosen.
             email:
               type: [string, "null"]
               description: The confirmed address only.
@@ -8437,6 +8459,10 @@ components:
             emailBouncedAt:
               type: [string, "null"]
               format: date-time
+            timeZone:
+              type: [string, "null"]
+              maxLength: 64
+              description: The reader's device's time zone, the latest one heard; null until one is.
         sessions:
           type: array
           description: The live sessions, oldest first.
@@ -8579,6 +8605,8 @@ components:
                 openLibraryWork,
                 cover,
                 imageCount,
+                articleUrl,
+                articleWords,
                 audio,
                 createdAt,
                 readyAt,
@@ -8627,6 +8655,15 @@ components:
               imageCount:
                 type: integer
                 minimum: 0
+              articleUrl:
+                type: [string, "null"]
+                maxLength: 2000
+                description: A saved web article's address, after redirects; null for a book.
+              articleWords:
+                type: [integer, "null"]
+                minimum: 0
+                maximum: 10000000
+                description: A saved article's length in words; null for a book.
               audio:
                 description: An imported audiobook's facts and chapters; null for a text book.
                 oneOf:
@@ -8835,6 +8872,66 @@ components:
                 $ref: "#/components/schemas/AccountExportBook"
               removedAt:
                 $ref: "#/components/schemas/Timestamp"
+        ratings:
+          type: array
+          description: The account's star ratings, newest first.
+          items:
+            type: object
+            additionalProperties: false
+            required: [book, stars, ratedAt]
+            properties:
+              book:
+                $ref: "#/components/schemas/AccountExportBook"
+              stars:
+                type: integer
+                minimum: 1
+                maximum: 5
+              ratedAt:
+                $ref: "#/components/schemas/Timestamp"
+        askPrompts:
+          type: array
+          description: The account's own Ask prompts, in their order.
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, appliesTo, instruction, position, createdAt, updatedAt]
+            properties:
+              name:
+                type: string
+                minLength: 1
+                maxLength: 60
+              appliesTo:
+                type: string
+                enum: [pages, passage]
+              instruction:
+                type: string
+                minLength: 1
+                maxLength: 2000
+              position:
+                type: integer
+                minimum: 0
+              createdAt:
+                $ref: "#/components/schemas/Timestamp"
+              updatedAt:
+                $ref: "#/components/schemas/Timestamp"
+        notes:
+          type: array
+          description: The account's notes, oldest first.
+          items:
+            type: object
+            additionalProperties: false
+            required: [title, createdAt, updatedAt, page]
+            properties:
+              title:
+                type: [string, "null"]
+                minLength: 1
+                maxLength: 100
+              createdAt:
+                $ref: "#/components/schemas/Timestamp"
+              updatedAt:
+                $ref: "#/components/schemas/Timestamp"
+              page:
+                description: The note's page as stored (any JSON value), checked by the notes parser when it was saved.
         speechUsage:
           type: array
           description: Read aloud's ElevenLabs characters and requests per minute; no text.
@@ -8851,6 +8948,52 @@ components:
               requests:
                 type: integer
                 minimum: 0
+        readingTime:
+          type: array
+          description: Seconds spent reading and listening per day, newest day first.
+          items:
+            type: object
+            additionalProperties: false
+            required: [day, readingSeconds, listeningSeconds]
+            properties:
+              day:
+                type: string
+                format: date
+              readingSeconds:
+                type: integer
+                minimum: 0
+              listeningSeconds:
+                type: integer
+                minimum: 0
+        finishedBooks:
+          type: array
+          description: Books the reader finished, the first time they did, newest first.
+          items:
+            type: object
+            additionalProperties: false
+            required: [book, finishedAt]
+            properties:
+              book:
+                $ref: "#/components/schemas/AccountExportBook"
+              finishedAt:
+                $ref: "#/components/schemas/Timestamp"
+        readingGoals:
+          type: array
+          description: The daily reading goals, each from its first day, newest first.
+          items:
+            type: object
+            additionalProperties: false
+            required: [fromDay, minutes, setAt]
+            properties:
+              fromDay:
+                type: string
+                format: date
+              minutes:
+                type: integer
+                minimum: 1
+                maximum: 1440
+              setAt:
+                $ref: "#/components/schemas/Timestamp"
         activity:
           type: array
           description: The account's own audit events, newest first.
