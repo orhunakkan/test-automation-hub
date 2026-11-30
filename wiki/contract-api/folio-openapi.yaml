@@ -588,7 +588,7 @@ paths:
       summary: Sign out (the sign-out form)
       description: |
         POST only; a GET changes nothing. Ends the session the cookie names, if any (audited as `logout`), clears the
-        cookie and goes to `/library`. Without a cookie, with a malformed or ended one, with no database, or when
+        cookie and goes to `/`. Without a cookie, with a malformed or ended one, with no database, or when
         deleting the session fails (logged), the answer is the same: the cookie is cleared either way. Access tokens
         aren't touched.
 
@@ -596,12 +596,12 @@ paths:
       security: [{}, sessionCookie: []]
       responses:
         "303":
-          description: Signed out. `Location` is always `/library`.
+          description: Signed out. `Location` is always `/`.
           headers:
             Location:
               schema:
                 type: string
-                const: /library
+                const: /
             Set-Cookie:
               $ref: "#/components/headers/SessionClearCookie"
             Cache-Control:
