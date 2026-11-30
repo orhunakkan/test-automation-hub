@@ -3282,7 +3282,7 @@ paths:
           $ref: "#/components/responses/NotFound"
           description: |
             The book is unknown to this instance: a catalogue slug that isn't in its catalogue, or a private book
-            that isn't the account's (or isn't ready).
+            that isn't the account's (or isn't ready). A private audiobook is 404 too, since it has no text.
         "409":
           $ref: "#/components/responses/BookmarkQuota"
           description: The account has 1,000 bookmarks in this book, or 10,000 in all.
@@ -3412,8 +3412,9 @@ paths:
           $ref: "#/components/responses/NotFound"
           description: |
             Voice: the book is unknown to this instance (a catalogue slug that isn't in its catalogue, or a private book
-            that isn't one of the account's ready books). Episode: the book has no audiobook (a catalogue book without
-            one, or a private book that isn't the account's imported audiobook).
+            that isn't one of the account's ready books), or is a private audiobook, which has no text. Episode: the
+            book has no audiobook (a catalogue book without one, or a private book that isn't the account's imported
+            audiobook).
         "409":
           $ref: "#/components/responses/BookmarkQuota"
           description: The account has 1,000 audio bookmarks in this book, or 10,000 in all.
@@ -3594,7 +3595,7 @@ paths:
           $ref: "#/components/responses/NotFound"
           description: |
             The book is unknown to this instance: a catalogue slug that isn't in its catalogue, or a private book
-            that isn't the account's (or isn't ready).
+            that isn't the account's (or isn't ready). A private audiobook is 404 too, since it has no text.
         "409":
           description: |
             `stale`: `text` isn't the page's text between `start` and `end`. `quota`: the book or the account is at its
@@ -3756,7 +3757,7 @@ paths:
         A plain GET, so the reader's and the page's links work without JavaScript; it needs no `Origin` header. A
         `book` that isn't a slug is 404 before the session is looked at. Signed out (or no database) it is a 302 to
         sign in and back to the book's Highlights page. An unknown book, a catalogue book that has left the library,
-        or another account's private book is 404.
+        another account's private book, or a private audiobook, which has no text, is 404.
 
         **The file** (`text/markdown`, an attachment named `<book-slug>-highlights.md`; a private book `u-<uuid>` is
         named after its title instead, slugified and cut to 80 characters, or `book-highlights.md` when nothing is
@@ -3914,7 +3915,7 @@ paths:
           $ref: "#/components/responses/NotFound"
           description: |
             The book is unknown to this instance: a catalogue slug that isn't in its catalogue, or a private book
-            that isn't the account's (or isn't ready).
+            that isn't the account's (or isn't ready). A private audiobook is 404 too, since it has no text.
         "409":
           description: The account has 1,000 cards in this book, or 10,000 in all.
           headers:
@@ -4241,7 +4242,7 @@ paths:
         "404":
           description: |
             The book is unknown to this instance: a catalogue slug that isn't in its catalogue, or a private book that
-            isn't one of the caller's own ready books.
+            isn't one of the caller's own ready books. A private audiobook is 404 too, since it has no text.
           content:
             application/json:
               schema:
@@ -4345,7 +4346,7 @@ paths:
         "404":
           description: |
             The book is unknown to this instance: a catalogue slug that isn't in its catalogue, or a private book that
-            isn't one of the caller's own ready books.
+            isn't one of the caller's own ready books. A private audiobook is 404 too, since it has no text.
           content:
             application/json:
               schema:
@@ -4496,8 +4497,9 @@ paths:
         "404":
           description: |
             `not_found`: the book is unknown to this instance (a catalogue slug that isn't in its catalogue, or a
-            private book that isn't one of the caller's own ready books), or has no chapter at that index. `voice_gone`:
-            ElevenLabs doesn't know the voice (404, `voice_not_found` or `invalid_voice_id`).
+            private book that isn't one of the caller's own ready books), is a private audiobook, which has no text,
+            or has no chapter at that index. `voice_gone`: ElevenLabs doesn't know the voice (404, `voice_not_found`
+            or `invalid_voice_id`).
           content:
             application/json:
               schema:
@@ -4705,7 +4707,7 @@ paths:
         "404":
           description: |
             The book is unknown to this instance: a catalogue slug that isn't in its catalogue, or a private book that
-            isn't one of the caller's own ready books.
+            isn't one of the caller's own ready books. A private audiobook is 404 too, since it has no text.
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
@@ -5430,8 +5432,8 @@ paths:
           description: "The request has `Sec-Fetch-Site: cross-site`."
         "404":
           description: |
-            Not `<slug>.json`, an unknown or malformed slug, or a private book that isn't the signed-in visitor's,
-            isn't ready, or is asked for while signed out.
+            Not `<slug>.json`, an unknown or malformed slug, a private audiobook (it has no text to download), or a
+            private book that isn't the signed-in visitor's, isn't ready, or is asked for while signed out.
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
