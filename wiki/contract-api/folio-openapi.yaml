@@ -50,6 +50,11 @@ info:
     session cookie gets `private, no-store` on every answer, public files included (src/start.ts).
 
     **Another account's** token, shelf, book, highlight or other record is a 404 `not_found`, never a 403.
+
+    **Books.** A book is a catalogue book, named by its slug, or a private book an account imported, named
+    `u-<uuid>` and readable only by that account. The catalogue is per instance, and dev's is empty: there every book
+    is private, and a catalogue slug is one the instance doesn't know. A slug the instance doesn't know is 404, whether
+    it's a catalogue slug outside its catalogue or another account's private book.
   license:
     name: MIT
     identifier: MIT
@@ -86,7 +91,9 @@ tags:
   - name: Audiobooks
     description: Importing and playing the account's audiobooks (docs/features/audiobook-uploads.md).
   - name: Removed books
-    description: Hiding catalogue books from the library, and bringing them back (docs/features/removed-books.md).
+    description: |
+      Hiding catalogue books from the library, and bringing them back (docs/features/removed-books.md). The catalogue
+      is per instance, and dev's is empty.
   - name: Repositories
     description: Reading public GitHub repositories (docs/features/github-repositories.md).
   - name: Bookmarks
@@ -346,7 +353,9 @@ paths:
         "403":
           $ref: "#/components/responses/ForeignOrigin"
         "404":
-          description: The book isn't in the catalogue or isn't one of the account's ready books.
+          description: |
+            The book is unknown to this instance: a catalogue slug that isn't in its catalogue, or a private book that
+            isn't one of the account's ready books.
           content:
             application/json:
               schema:
@@ -2912,7 +2921,7 @@ paths:
         "403":
           $ref: "#/components/responses/ForeignOrigin"
         "404":
-          description: The slug is well formed but isn't a book in the catalogue.
+          description: The slug is well formed but isn't a book in this instance's catalogue (dev's is empty).
           content:
             application/json:
               schema:
@@ -3272,7 +3281,8 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
           description: |
-            The book isn't in the catalogue, or is a private book that isn't the account's (or isn't ready).
+            The book is unknown to this instance: a catalogue slug that isn't in its catalogue, or a private book
+            that isn't the account's (or isn't ready).
         "409":
           $ref: "#/components/responses/BookmarkQuota"
           description: The account has 1,000 bookmarks in this book, or 10,000 in all.
@@ -3401,9 +3411,9 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
           description: |
-            Voice: the book isn't in the catalogue or isn't one of the account's ready private books. Episode: the book
-            has no audiobook (a catalogue book without one, or a private book that isn't the account's imported
-            audiobook).
+            Voice: the book is unknown to this instance (a catalogue slug that isn't in its catalogue, or a private book
+            that isn't one of the account's ready books). Episode: the book has no audiobook (a catalogue book without
+            one, or a private book that isn't the account's imported audiobook).
         "409":
           $ref: "#/components/responses/BookmarkQuota"
           description: The account has 1,000 audio bookmarks in this book, or 10,000 in all.
@@ -3583,7 +3593,8 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
           description: |
-            The book isn't in the catalogue, or is a private book that isn't the account's (or isn't ready).
+            The book is unknown to this instance: a catalogue slug that isn't in its catalogue, or a private book
+            that isn't the account's (or isn't ready).
         "409":
           description: |
             `stale`: `text` isn't the page's text between `start` and `end`. `quota`: the book or the account is at its
@@ -3902,7 +3913,8 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
           description: |
-            The book isn't in the catalogue, or is a private book that isn't the account's (or isn't ready).
+            The book is unknown to this instance: a catalogue slug that isn't in its catalogue, or a private book
+            that isn't the account's (or isn't ready).
         "409":
           description: The account has 1,000 cards in this book, or 10,000 in all.
           headers:
@@ -4227,7 +4239,9 @@ paths:
         "403":
           $ref: "#/components/responses/ForeignOrigin"
         "404":
-          description: The book isn't in the catalogue and isn't one of the caller's own ready private books.
+          description: |
+            The book is unknown to this instance: a catalogue slug that isn't in its catalogue, or a private book that
+            isn't one of the caller's own ready books.
           content:
             application/json:
               schema:
@@ -4329,7 +4343,9 @@ paths:
                 type: string
                 const: Forbidden
         "404":
-          description: The book isn't in the catalogue and isn't one of the caller's own ready private books.
+          description: |
+            The book is unknown to this instance: a catalogue slug that isn't in its catalogue, or a private book that
+            isn't one of the caller's own ready books.
           content:
             application/json:
               schema:
@@ -4479,9 +4495,9 @@ paths:
                 const: Forbidden
         "404":
           description: |
-            `not_found`: the book isn't in the catalogue or one of the caller's own ready private books, or has no
-            chapter at that index. `voice_gone`: ElevenLabs doesn't know the voice (404, `voice_not_found` or
-            `invalid_voice_id`).
+            `not_found`: the book is unknown to this instance (a catalogue slug that isn't in its catalogue, or a
+            private book that isn't one of the caller's own ready books), or has no chapter at that index. `voice_gone`:
+            ElevenLabs doesn't know the voice (404, `voice_not_found` or `invalid_voice_id`).
           content:
             application/json:
               schema:
@@ -4687,7 +4703,9 @@ paths:
                 type: string
                 const: Forbidden
         "404":
-          description: The book isn't in the catalogue and isn't one of the caller's own ready private books.
+          description: |
+            The book is unknown to this instance: a catalogue slug that isn't in its catalogue, or a private book that
+            isn't one of the caller's own ready books.
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
@@ -6359,7 +6377,9 @@ components:
     BookSlug:
       type: string
       maxLength: 200
-      description: A catalogue book's slug, or `u-<uuid>` for one of the account's own uploaded books.
+      description: |
+        A catalogue book's slug, or `u-<uuid>` for one of the account's own uploaded books. Dev's catalogue is empty,
+        so its books are all `u-<uuid>`.
       anyOf:
         - pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
           not:
