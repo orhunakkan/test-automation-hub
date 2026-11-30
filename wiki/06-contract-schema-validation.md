@@ -2,11 +2,11 @@
 
 ## Goal
 
-Prove Folio's HTTP API answers what its contract, [openapi/folio.yaml](openapi/folio.yaml), says it does: every response's status, body and documented headers match the spec, for the success answers and the error answers a test can safely cause. The row counts as done when every scenario below passes in all three frameworks, in CI.
+Prove Folio's HTTP API answers what its contract, [contract-api/folio-openapi.yaml](contract-api/folio-openapi.yaml), says it does: every response's status, body and documented headers match the spec, for the success answers and the error answers a test can safely cause. The row counts as done when every scenario below passes in all three frameworks, in CI.
 
 ## Scope
 
-- **In:** the seven operations in the spec: creating, listing and revoking access tokens, `/api/me`, and creating, changing and deleting shelves and putting books on them. Their success answers, and the error answers `400`, `401`, `403`, `404`, `413` and `415`.
+- **In:** seven of the spec's operations: creating, listing and revoking access tokens, `/api/me`, and creating, changing and deleting shelves and putting books on them. Their success answers, and the error answers `400`, `401`, `403`, `404`, `413` and `415`.
 - **Out, for now:** `429` and `401 invalid_credentials`, because each wrong sign-in counts toward the member's sign-in lock (5 in 15 minutes); the `409` quotas, which need 10 live tokens or 50 shelves; `500` and `503`, which dev can't be made to answer on purpose; and checking request bodies against the spec, since the tests write their own.
 
 ## Test data
@@ -18,7 +18,7 @@ Prove Folio's HTTP API answers what its contract, [openapi/folio.yaml](openapi/f
 
 ## How the check works
 
-- **The spec:** [openapi/folio.yaml](openapi/folio.yaml), OpenAPI 3.1, hand-written from Folio's handlers. Its schemas are JSON Schema 2020-12, and every object in an answer is `additionalProperties: false`, so a missing, extra or wrongly typed field fails.
+- **The spec:** [contract-api/folio-openapi.yaml](contract-api/folio-openapi.yaml), OpenAPI 3.1, hand-written from Folio's handlers. Its schemas are JSON Schema 2020-12, and every object in an answer is `additionalProperties: false`, so a missing, extra or wrongly typed field fails.
 - **One copy per framework:** each framework keeps an identical copy, so no file is shared between them. The wiki's copy is the reference. When Folio's API changes, the wiki's copy changes first, then each framework's copy in that framework's own commit. A framework's copy is never edited on its own.
 - **The validator:** each framework has a small helper that takes an `operationId`, such as `createAccessToken`, and a response. It finds that operation's answer for the response's status in the spec and returns one line per mismatch, such as `status 418 isn't in the spec for createAccessToken` or `body /shelf/name: must be string`. It checks:
   - that the status is listed for the operation
