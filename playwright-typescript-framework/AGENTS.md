@@ -84,6 +84,12 @@ Follows Playwright's [Authentication](https://playwright.dev/docs/auth) guide. T
 - Only the sign-in tests (`tests/e2e/sign-in.spec.ts`) go through the form, because the form is what they test.
 - **Access tokens (API tests only):** Folio also accepts `Authorization: Bearer <token>` on `/api/me`, the `/api/tokens` endpoints and the shelves endpoints. The `memberToken` fixture creates a member token with `POST /api/tokens` (JSON `username`, `password`, `name`, `expiresInDays: 1`; no `Origin` needed), throws if that fails, and revokes the token with `POST /api/tokens/current` and `{ "intent": "revoke" }` when the test ends. A test sends it in `headers` on each request. Only the token-creation test (`tests/api/tokens.spec.ts`) calls `POST /api/tokens` itself, because creating is what it tests. An account can have only 10 live tokens, so a token that isn't revoked holds a slot until it expires.
 
+## Wait for hydration
+
+Before a test clicks or types on a page, open it with the page object's `open()` (`open(path)` on `BookPage` and `ReaderPage`), which waits for `<html data-hydrated="true">`. Don't use `page.goto` and then interact.
+
+Firefox fires `load` before the route's code chunk has arrived. A click or a form submit in that window starts a navigation that aborts the chunk's download, and TanStack Router answers the failed import (`error loading dynamically imported module`) by reloading the page, which throws the action away: the sign-in form comes back empty, or the reader stays on page 1. This was issue #3. A test that only reads the page, or runs an accessibility scan (which waits for hydration itself), can navigate directly.
+
 ## The member's book
 
 Folio has no public books: a signed-out library is empty, and each account reads only the books it imported. The library, book, reader and contents-drawer tests therefore sign in as the member (`storageState: member.authFile`) and use the member's own Pride and Prejudice.

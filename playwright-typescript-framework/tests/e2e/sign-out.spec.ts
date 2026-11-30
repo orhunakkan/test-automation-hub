@@ -6,7 +6,7 @@ test('member signs out', async ({ page, signIn }) => {
   const libraryPage = new LibraryPage(page);
   const homePage = new HomePage(page);
   await signIn(member);
-  await page.goto('/library');
+  await libraryPage.open();
   await libraryPage.signOut();
   await expect(homePage.signInLink).toBeVisible();
 });
@@ -15,7 +15,7 @@ test('admin signs out', async ({ page, signIn }) => {
   const libraryPage = new LibraryPage(page);
   const homePage = new HomePage(page);
   await signIn(admin);
-  await page.goto('/library');
+  await libraryPage.open();
   await libraryPage.signOut();
   await expect(homePage.signInLink).toBeVisible();
 });

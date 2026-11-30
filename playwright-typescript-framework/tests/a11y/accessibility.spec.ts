@@ -21,7 +21,7 @@ test('sign-in page is accessible', async ({ page, axeViolations }) => {
 
 test('sign-in error is accessible', async ({ page, axeViolations }) => {
   const signInPage = new SignInPage(page);
-  await page.goto('/login');
+  await signInPage.open();
   await signInPage.signIn('e2e-no-such-user', 'not-the-password');
   await expect(signInPage.error).toHaveText('Username or password is incorrect.');
   expect(await axeViolations()).toEqual([]);

@@ -23,7 +23,7 @@ test.describe('signed in', () => {
   test('library opens a book', async ({ page }) => {
     const libraryPage = new LibraryPage(page);
     const bookPage = new BookPage(page);
-    await page.goto('/library');
+    await libraryPage.open();
     await libraryPage.book(memberBook.title).click();
     await expect(bookPage.title).toHaveText(memberBook.title);
     await expect(bookPage.startReading).toBeVisible();
