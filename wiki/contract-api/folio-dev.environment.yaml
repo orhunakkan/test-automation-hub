@@ -12,6 +12,10 @@ values:
     value: ''
     enabled: true
     type: secret
+  - key: memberBookId
+    value: ''
+    enabled: true
+    type: default
   - key: sendSkippedRequests
     value: 'false'
     enabled: true

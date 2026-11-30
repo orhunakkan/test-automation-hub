@@ -1145,6 +1145,15 @@
           "name": "Make a shelf, optionally with a book already on it",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('memberBookId')) pm.request.body.update(JSON.stringify({ name: JSON.parse(pm.request.body.raw).name }, null, 2));"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -1152,7 +1161,7 @@
                   "pm.test('status is 201', () => pm.response.to.have.status(201));",
                   "const { shelf } = pm.response.json();",
                   "pm.collectionVariables.set('shelfId', shelf.id);",
-                  "pm.test('the shelf holds the book', () => pm.expect(shelf.books).to.eql(['pride-and-prejudice']));",
+                  "pm.test('the shelf holds the book', () => pm.expect(shelf.books).to.eql(pm.environment.get('memberBookId') ? ['u-' + pm.environment.get('memberBookId')] : []));",
                   "pm.collectionVariables.set('shelfName', shelf.name);"
                 ]
               }
@@ -1172,7 +1181,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"postman-{{$timestamp}}\",\n  \"book\": \"pride-and-prejudice\"\n}",
+              "raw": "{\n  \"name\": \"postman-{{$timestamp}}\",\n  \"book\": \"u-{{memberBookId}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2198,6 +2207,15 @@
           "name": "Put a book on a shelf, or take it off",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('memberBookId')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -2222,7 +2240,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"on\": false\n}",
+              "raw": "{\n  \"book\": \"u-{{memberBookId}}\",\n  \"on\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -15035,6 +15053,15 @@
           "name": "Bookmark a page",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('memberBookId')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -15062,7 +15089,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  }\n}",
+              "raw": "{\n  \"book\": \"u-{{memberBookId}}\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -16110,7 +16137,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.environment.get('sendSkippedRequests') !== 'true') pm.execution.skipRequest();"
+                  "if (pm.environment.get('sendSkippedRequests') !== 'true' || !pm.environment.get('memberBookId')) pm.execution.skipRequest();"
                 ]
               }
             }
@@ -16132,7 +16159,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
+              "raw": "{\n  \"book\": \"u-{{memberBookId}}\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -17360,6 +17387,15 @@
           "name": "Save a highlight, with an optional note",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('memberBookId')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -17387,7 +17423,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"Postman run\"\n}",
+              "raw": "{\n  \"book\": \"u-{{memberBookId}}\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"Postman run\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -18648,6 +18684,15 @@
           "name": "Download one book's highlights and notes as Markdown",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('memberBookId')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -18682,7 +18727,7 @@
               "variable": [
                 {
                   "key": "book",
-                  "value": "pride-and-prejudice",
+                  "value": "u-{{memberBookId}}",
                   "description": "(Required) The book's slug. One that isn't a slug is a plain-text 404 before the session is looked at."
                 }
               ]
@@ -19098,6 +19143,15 @@
           "name": "Save a flashcard from Ask's quiz or flashcards",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('memberBookId')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -19125,7 +19179,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"front\": \"Postman run: who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"origin\": \"flashcards\"\n}",
+              "raw": "{\n  \"book\": \"u-{{memberBookId}}\",\n  \"front\": \"Postman run: who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"origin\": \"flashcards\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -20169,6 +20223,15 @@
           "name": "Save what changed on this device, for sync across devices",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('memberBookId')) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -20195,7 +20258,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"reading\": [\n    {\n      \"book\": \"pride-and-prejudice\",\n      \"position\": {\n        \"chapter\": \"chapter-1\",\n        \"page\": 1\n      },\n      \"at\": 1\n    }\n  ]\n}",
+              "raw": "{\n  \"reading\": [\n    {\n      \"book\": \"u-{{memberBookId}}\",\n      \"position\": {\n        \"chapter\": \"chapter-1\",\n        \"page\": 1\n      },\n      \"at\": 1\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -20899,7 +20962,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.environment.get('sendSkippedRequests') !== 'true') pm.execution.skipRequest();"
+                  "if (pm.environment.get('sendSkippedRequests') !== 'true' || !pm.environment.get('memberBookId')) pm.execution.skipRequest();"
                 ]
               }
             }
@@ -20921,7 +20984,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
+              "raw": "{\n  \"book\": \"u-{{memberBookId}}\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -21507,7 +21570,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.environment.get('sendSkippedRequests') !== 'true') pm.execution.skipRequest();"
+                  "if (pm.environment.get('sendSkippedRequests') !== 'true' || !pm.environment.get('memberBookId')) pm.execution.skipRequest();"
                 ]
               }
             }
@@ -21529,7 +21592,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
+              "raw": "{\n  \"book\": \"u-{{memberBookId}}\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -22173,7 +22236,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.environment.get('sendSkippedRequests') !== 'true') pm.execution.skipRequest();"
+                  "if (pm.environment.get('sendSkippedRequests') !== 'true' || !pm.environment.get('memberBookId')) pm.execution.skipRequest();"
                 ]
               }
             }
@@ -22195,7 +22258,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
+              "raw": "{\n  \"book\": \"u-{{memberBookId}}\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -22839,7 +22902,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.environment.get('sendSkippedRequests') !== 'true') pm.execution.skipRequest();"
+                  "if (pm.environment.get('sendSkippedRequests') !== 'true' || !pm.environment.get('memberBookId')) pm.execution.skipRequest();"
                 ]
               }
             }
@@ -22881,7 +22944,7 @@
               "variable": [
                 {
                   "key": "book",
-                  "value": "",
+                  "value": "u-{{memberBookId}}",
                   "description": "(Required) A catalogue book's slug, or `u-<uuid>` for one of the caller's own ready private books. Anything else,\nincluding another account's private book, is 404 before the body is read.\n"
                 }
               ]
