@@ -232,7 +232,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"token\": \"folio_at_DLbksxnwCwD60SAo0ZmJtKPOUybQWIJyhqVGAP7VfTX\",\n  \"tokenType\": \"string\",\n  \"expiresAt\": \"2026-11-20T09:30:00.000Z\",\n  \"id\": \"15f970a3-767f-c12c-0571-c84172d2e8e7\",\n  \"name\": \"string\"\n}"
+              "body": "{\n  \"token\": \"folio_at_example-not-a-real-token0000000000000000000\",\n  \"tokenType\": \"Bearer\",\n  \"expiresAt\": \"2026-11-20T09:30:00.000Z\",\n  \"id\": \"8f4e2a1c-6b3d-4e5f-9a7b-1c2d3e4f5a6b\",\n  \"name\": \"string\"\n}"
             },
             {
               "name": "The body isn't valid JSON, or doesn't match the schema.",
