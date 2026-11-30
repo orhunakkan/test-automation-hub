@@ -2919,8 +2919,8 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
           description: |
-            No session, an id that isn't a UUID, another account's book, or a book not in the state this needs: all the
-            same 404, so nothing confirms a book exists.
+            An id that isn't a UUID, another account's book, or a book not in the state this needs: all the same 404,
+            so nothing confirms a book exists. No session is a 401.
         "413":
           $ref: "#/components/responses/TooLarge"
         "415":
