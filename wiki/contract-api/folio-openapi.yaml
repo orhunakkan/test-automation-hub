@@ -3262,11 +3262,12 @@ paths:
               schema:
                 type: string
         "503":
-          description: GitHub couldn't be reached, or is busy.
+          description: GitHub couldn't be reached or is busy, or something else failed (logged).
           content:
             text/plain:
               schema:
                 type: string
+                const: Unavailable
 
   /account/bookmarks/new:
     post:
