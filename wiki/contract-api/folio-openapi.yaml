@@ -1689,11 +1689,17 @@ paths:
         endpoints are hyphenated (`not-found`, `signed-out`), unlike the rest of the API.
 
         Checks, in order: the origin (403), the session (401), the body (415, 413, 400), then the store: the hourly
-        import limit (429), the book limit (409 `books`), the account's picture room (409 `user`).
+        import limit (429), the book limit (409 `books`), the account's picture room (409 `user`). With `article`,
+        the pending fetch (409 `expired`) comes before the store, and the store checks the hourly article limit (429
+        `limited`), the address already saved (409 `exists`) and the article limit (409 `articles`) instead of the
+        import and book limits.
       security: [sessionCookie: []]
-      x-rate-limit: ["10 finished imports an hour per account, text books and audiobooks together (429 rate)"]
+      x-rate-limit:
+        - 10 finished imports an hour per account, text books and audiobooks together (429 rate)
+        - 60 saved articles an hour per account (429 limited)
       x-quota:
         - 25 books per account (`LIMIT_BOOKS`), unfinished imports included (409 quota, scope books)
+        - 500 articles per account (`LIMIT_ARTICLES`), instead of the book limit (409 quota, scope articles)
         - 250 MB of pictures per account, across its books (409 quota, scope user)
         - 1,000 chapters per book (400 too-long)
         - 500 pictures and 30 MB of pictures per book (400 invalid)
@@ -1752,7 +1758,9 @@ paths:
           description: |
             `scope: books`: the account is at the book limit (25 by default, `LIMIT_BOOKS`), counting unfinished
             imports. `scope: user`: the pictures declared are more than the account's 250 MB of picture room has
-            left.
+            left. With `article`: `expired`, the id isn't a pending fetch for this account; `exists`, the account
+            already saved an article from that address, whose `id` comes back; `scope: articles`, the account is at
+            the article limit (500 by default, `LIMIT_ARTICLES`).
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
@@ -1762,6 +1770,9 @@ paths:
                 oneOf:
                   - $ref: "#/components/schemas/BooksPlanQuotaError"
                   - $ref: "#/components/schemas/BooksPictureRoomError"
+                  - $ref: "#/components/schemas/BooksArticleQuotaError"
+                  - $ref: "#/components/schemas/BooksArticleExistsError"
+                  - $ref: "#/components/schemas/Error"
               examples:
                 books:
                   value:
@@ -1773,21 +1784,43 @@ paths:
                     error: quota
                     scope: user
                     max: 262144000
+                articles:
+                  value:
+                    error: quota
+                    scope: articles
+                    max: 500
+                exists:
+                  value:
+                    error: exists
+                    id: 0b9a3c1e-5d2f-4a6b-8c7d-9e0f1a2b3c4d
+                expired:
+                  value:
+                    error: expired
         "413":
           $ref: "#/components/responses/BooksImportTooLarge"
         "415":
           $ref: "#/components/responses/NotJson"
         "429":
-          description: The account has finished 10 imports (text books and audiobooks) in the last hour.
+          description: |
+            `rate`: the account has finished 10 imports (text books and audiobooks) in the last hour. `limited`: with
+            `article`, the account has saved 60 articles in the last hour; `retryAt` is when the next one is allowed.
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: rate
+                oneOf:
+                  - $ref: "#/components/schemas/Error"
+                  - $ref: "#/components/schemas/BooksArticleLimitedError"
+              examples:
+                rate:
+                  value:
+                    error: rate
+                limited:
+                  value:
+                    error: limited
+                    retryAt: "2026-11-20T10:30:00.000Z"
         "500":
           $ref: "#/components/responses/Failed"
 
@@ -7407,6 +7440,53 @@ components:
                   type: integer
                   minimum: 0
                   maximum: 31457280
+            - type: "null"
+        article:
+          allOf:
+            - $ref: "#/components/schemas/Uuid"
+          description: |
+            Saves a web article as this book: the id `POST /account/articles/fetch` answered for the fetched page.
+            Anything but a UUID is 400 `invalid`; an id that isn't pending for this account (taken already, or older
+            than 30 minutes) is 409 `expired`. An article counts towards the article limit, not the book limit.
+    BooksArticleExistsError:
+      type: object
+      additionalProperties: false
+      required: [error, id]
+      properties:
+        error:
+          type: string
+          const: exists
+        id:
+          $ref: "#/components/schemas/Uuid"
+          description: The private book the account already saved from that address.
+    BooksArticleQuotaError:
+      type: object
+      additionalProperties: false
+      required: [error, scope, max]
+      properties:
+        error:
+          type: string
+          const: quota
+        scope:
+          type: string
+          const: articles
+        max:
+          type: integer
+          minimum: 1
+          maximum: 999999999
+          description: The instance's article limit, `LIMIT_ARTICLES` (500 when it isn't set).
+    BooksArticleLimitedError:
+      type: object
+      additionalProperties: false
+      required: [error, retryAt]
+      properties:
+        error:
+          type: string
+          const: limited
+        retryAt:
+          description: When the next article can be saved.
+          oneOf:
+            - $ref: "#/components/schemas/Timestamp"
             - type: "null"
     BooksStarted:
       type: object
