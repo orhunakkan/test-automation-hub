@@ -21,15 +21,15 @@ info:
       catalogue book is anyone's and a private one needs its owner's cookie.
     - **Public** (`security: []`): `POST /api/tokens` (it takes the password itself), the sign-in, sign-up and
       password-reset forms, the passkey sign-in, public files, the manifest and the health check.
-    - **Signed webhooks**: `POST /billing/paddle` (`paddleSignature`) and `POST /mail/events`
-      (`resendSvixSignature`) take no account; each checks an HMAC signature over the raw body instead.
+    - **Signed webhook**: `POST /mail/events` (`resendSvixSignature`) takes no account; it checks an HMAC signature
+      over the raw body instead.
 
     A cookie request that changes something must come from Folio's own origin (`Origin`, or `Sec-Fetch-Site:
     same-origin`), else a plain-text 403. Admin-only operations answer a member with 404, so a member learns nothing.
 
     **Gates and limits** are on each operation as vendor extensions, and in its description: `x-admin-only`,
     `x-pro-feature` (Free gets 403 `pro`, or a form's `?error=pro`), `x-rate-limit`, `x-quota` (with the Free and Pro
-    numbers) and `x-outside-services` (Anthropic, ElevenLabs, Wikimedia, Open Library, Paddle, Resend).
+    numbers) and `x-outside-services` (Anthropic, ElevenLabs, Wikimedia, Open Library, Resend).
 
     **Form posts.** Pages that are also form targets (`/login`, `/signup`, `/account`, `/account/api-keys` and others)
     take `application/x-www-form-urlencoded` or `multipart/form-data` and answer with a `303` whose `Location` carries
@@ -50,8 +50,8 @@ info:
 
     **Another account's** token, shelf, book, highlight or other record is a 404 `not_found`, never a 403.
   license:
-    name: Proprietary
-    identifier: LicenseRef-Proprietary
+    name: MIT
+    identifier: MIT
 servers:
   - url: https://dev.agenticlibrary.app
     description: Dev, deployed from main
@@ -106,10 +106,8 @@ tags:
     description: Read aloud with an ElevenLabs voice (docs/features/read-aloud.md).
   - name: Ask the book
     description: Questions about a book, answered with the reader's own Anthropic key (docs/features/ask-the-book.md).
-  - name: Plans and billing
-    description: Free and Pro, Paddle checkout and the billing portal (docs/features/plans.md, billing.md).
   - name: Webhooks
-    description: Signed events from Paddle (subscriptions) and Resend (mail delivery).
+    description: Signed events from Resend (mail delivery).
   - name: Users
     description: Adding and changing accounts, for admins (the Users page).
   - name: Invites
@@ -1262,8 +1260,7 @@ paths:
         - `passkey-remove`: `passkey` is a passkey id (case ignored). No password asked. Another account's id, or a
           malformed one, gets the same answer and changes nothing → `?status=passkey-removed#passkeys`.
         - `delete-account`: wrong or locked current password → `?error=delete-current#delete`; the account is the only
-          enabled admin → `?error=last-admin#delete`; billing is on and Paddle couldn't cancel a subscription that
-          can still bill → `?error=delete-billing#delete`. Otherwise the account and everything in it are deleted
+          enabled admin → `?error=last-admin#delete`. Otherwise the account and everything in it are deleted
           (an account that was already gone answers the same) → `/login?status=account-deleted` with a `Set-Cookie`
           that clears the session cookie. This is the only intent that sets a cookie.
         - `email-add`, `email-resend`, `email-remove`: with mail off (no mail settings or no database) every one
@@ -1289,7 +1286,7 @@ paths:
           A wrong current password counts towards the username's sign-in lock: 5 failures in 15 minutes lock it for
           15 minutes, during which every re-check fails (303 error=current, delete-current or email-current)
         - 5 confirmation links an hour per account, resends and failed sends included (303 error=email-limit)
-      x-outside-services: [Resend, Paddle]
+      x-outside-services: [Resend]
       requestBody:
         required: true
         description: |
@@ -1368,7 +1365,6 @@ paths:
                   - /account?status=passkey-removed#passkeys
                   - /account?error=delete-current#delete
                   - /account?error=last-admin#delete
-                  - /account?error=delete-billing#delete
                   - /account#email
                   - /account?error=email-invalid#email
                   - /account?error=email-current#email
@@ -4853,290 +4849,6 @@ paths:
               example:
                 error: failed
 
-  /account/plan/checkout:
-    post:
-      operationId: createCheckout
-      tags: [Plans and billing]
-      summary: Create the Paddle transaction that Paddle.js's checkout opens
-      description: |
-        The server creates a Paddle transaction (`POST /transactions`) for the signed-in account
-        (`custom_data.folio_user`) at the price it chooses: monthly, or yearly at the founding price while Folio counts
-        fewer than 100 founding subscriptions (any status), else the regular yearly price. The browser opens it with
-        Paddle.js; the account becomes Pro only when Paddle's signed webhook (`POST /billing/paddle`) says so, never
-        here. Audited as `billing.checkout` (`{ cadence, founding }`).
-
-        Checks, in order: billing configured on this server (404), same origin (403), a session (401), the body (415,
-        413, 400), then 409 `subscribed` when a subscription already makes the account Pro, 409 `pro` when the admin
-        role or an admin's grant does.
-      security: [sessionCookie: []]
-      x-outside-services: [Paddle]
-      requestBody:
-        required: true
-        description: At most 1 KB.
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CheckoutBody"
-            example:
-              cadence: year
-      responses:
-        "200":
-          description: The transaction and what Paddle.js needs to open it.
-          headers:
-            Cache-Control:
-              $ref: "#/components/headers/CacheControl"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CheckoutAnswer"
-              example:
-                transactionId: txn_01placeholder0000000000
-                clientToken: test_placeholder0000000000
-                env: sandbox
-                email: reader@example.com
-        "400":
-          $ref: "#/components/responses/Invalid"
-        "401":
-          $ref: "#/components/responses/CookieSignedOut"
-          description: No session cookie. A cookie-only endpoint, so no `WWW-Authenticate` header is sent.
-        "403":
-          $ref: "#/components/responses/ForeignOrigin"
-        "404":
-          $ref: "#/components/responses/BillingOff"
-        "409":
-          description: |
-            `subscribed`: the account has a subscription that makes it Pro (active, trialing or past due). `pro`: the
-            account is Pro through the admin role or an admin's grant.
-          headers:
-            Cache-Control:
-              $ref: "#/components/headers/CacheControl"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              examples:
-                subscribed:
-                  value:
-                    error: subscribed
-                pro:
-                  value:
-                    error: pro
-        "413":
-          $ref: "#/components/responses/TooLarge"
-        "415":
-          $ref: "#/components/responses/NotJson"
-        "500":
-          $ref: "#/components/responses/Failed"
-        "502":
-          $ref: "#/components/responses/PaddleFailed"
-
-  /account/plan/portal:
-    post:
-      operationId: openBillingPortal
-      tags: [Plans and billing]
-      summary: Open a session in Paddle's customer portal (Manage billing)
-      description: |
-        Asks Paddle for a customer portal session (`POST /customers/{id}/portal-sessions`) for the account's newest
-        live subscription (else its newest of any status) and answers the portal's overview address. No body is read;
-        anything sent is ignored.
-
-        Checks, in order: billing configured on this server (404), same origin (403), a session (401), then 404 when the
-        account has no subscription with a Paddle customer.
-      security: [sessionCookie: []]
-      x-outside-services: [Paddle]
-      responses:
-        "200":
-          description: The portal's address, to open in the same tab.
-          headers:
-            Cache-Control:
-              $ref: "#/components/headers/CacheControl"
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: false
-                required: [url]
-                properties:
-                  url:
-                    type: string
-                    format: uri
-                    description: Paddle's portal overview; always https in production.
-              example:
-                url: https://customer-portal.paddle.com/cpl_placeholder
-        "401":
-          $ref: "#/components/responses/CookieSignedOut"
-          description: No session cookie. A cookie-only endpoint, so no `WWW-Authenticate` header is sent.
-        "403":
-          $ref: "#/components/responses/ForeignOrigin"
-        "404":
-          $ref: "#/components/responses/BillingOff"
-          description: |
-            Billing isn't configured on this server, or the account has no subscription with a Paddle customer.
-        "500":
-          $ref: "#/components/responses/Failed"
-        "502":
-          $ref: "#/components/responses/PaddleFailed"
-
-  /account/plan/state:
-    get:
-      operationId: getPlanState
-      tags: [Plans and billing]
-      summary: The account's plan, where it comes from, and its subscription
-      description: |
-        What the Pro page shows, and what it polls (every 2 s) after Paddle's checkout until the webhook has made the
-        account Pro. Answers whether or not billing is configured. No `Origin` check (a GET).
-      security: [sessionCookie: []]
-      responses:
-        "200":
-          description: The plan's state.
-          headers:
-            Cache-Control:
-              $ref: "#/components/headers/CacheControl"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PlanState"
-              example:
-                billing: true
-                plan: pro
-                source: paid
-                subscription:
-                  cadence: year
-                  founding: true
-                  status: active
-                  periodEndsAt: "2027-11-20T09:30:00.000Z"
-                  cancelAt: null
-                  endedAt: null
-                foundingLeft: 87
-        "401":
-          $ref: "#/components/responses/CookieSignedOut"
-          description: No session cookie. A cookie-only endpoint, so no `WWW-Authenticate` header is sent.
-        "500":
-          $ref: "#/components/responses/Failed"
-
-  /billing/paddle:
-    post:
-      operationId: receivePaddleEvent
-      tags: [Webhooks]
-      summary: Paddle's webhook for subscriptions
-      description: |
-        The only way an account becomes Pro by paying. Called by Paddle, not a browser: no `Origin` check and no
-        session; the `Paddle-Signature` header guards it (see the `paddleSignature` scheme). The body is never logged.
-
-        Checks, in order: 404 when billing isn't configured (the endpoint then doesn't exist); 413 when the raw body is
-        over 64 KB; 401 when the signature is missing, malformed, wrong, or its timestamp more than 5 s off the
-        server's clock; 400 when a correctly signed body isn't JSON or isn't an event envelope.
-
-        Handled event types: `subscription.created`, `subscription.activated`, `subscription.updated`,
-        `subscription.canceled`, `subscription.past_due`, `subscription.paused`, `subscription.resumed`,
-        `subscription.trialing` and `transaction.completed`. Any other type is answered 200 `Ignored` and nothing is
-        written.
-
-        A handled event runs in one transaction: its `event_id` is recorded (a repeat stops there, 200
-        `Already recorded`); a `subscription.*` event's `data` is mapped to a subscription row and upserted unless the
-        row already holds a newer event (by `occurred_at`), writing `billing.subscription` to the audit log when the
-        status changed. `transaction.completed` is recorded and changes nothing. The plan follows from the row:
-        `active`, `trialing` and `past_due` are Pro, `paused` and `canceled` Free.
-      security: [paddleSignature: []]
-      requestBody:
-        required: true
-        description: |
-          At most 64 KB, read raw: the signature covers the bytes exactly as sent. The `Content-Type` isn't checked;
-          Paddle sends `application/json`.
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/PaddleEvent"
-            example:
-              event_id: evt_01placeholder0000000000
-              event_type: subscription.activated
-              occurred_at: "2026-11-20T09:30:00.000Z"
-              data:
-                id: sub_01placeholder0000000000
-                status: active
-                customer_id: ctm_01placeholder0000000000
-                custom_data:
-                  folio_user: "42"
-                items:
-                  - price:
-                      id: pri_01placeholder0000000000
-                      billing_cycle:
-                        interval: year
-                current_billing_period:
-                  ends_at: "2027-11-20T09:30:00.000Z"
-                scheduled_change: null
-                canceled_at: null
-                created_at: "2026-11-20T09:29:58.000Z"
-      responses:
-        "200":
-          description: |
-            `Recorded`: a handled event, committed (whether or not the row changed, an older event included).
-            `Already recorded`: this `event_id` was handled before. `Ignored`: an event type Folio doesn't handle.
-          headers:
-            Cache-Control:
-              $ref: "#/components/headers/WebhookCacheControl"
-          content:
-            text/plain:
-              schema:
-                type: string
-                enum: [Recorded, Already recorded, Ignored]
-        "400":
-          description: |
-            A correctly signed body that isn't JSON (`Not JSON`), isn't an event envelope (`Not an event`), or is a
-            `subscription.*` event whose `data` isn't a subscription Folio can read (`Not a subscription`: no `sub_` id,
-            `pri_` price, month or year cycle, or string status).
-          headers:
-            Cache-Control:
-              $ref: "#/components/headers/WebhookCacheControl"
-          content:
-            text/plain:
-              schema:
-                type: string
-                enum: [Not JSON, Not an event, Not a subscription]
-        "401":
-          description: |
-            The `Paddle-Signature` header is missing, malformed, doesn't match, or is more than 5 s old or ahead.
-          headers:
-            Cache-Control:
-              $ref: "#/components/headers/WebhookCacheControl"
-          content:
-            text/plain:
-              schema:
-                type: string
-                const: Bad signature
-        "404":
-          description: Billing isn't configured on this server (no `PADDLE_` settings).
-          headers:
-            Cache-Control:
-              $ref: "#/components/headers/WebhookCacheControl"
-          content:
-            text/plain:
-              schema:
-                type: string
-                const: Not found
-        "413":
-          description: The raw body is over 64 KB.
-          headers:
-            Cache-Control:
-              $ref: "#/components/headers/WebhookCacheControl"
-          content:
-            text/plain:
-              schema:
-                type: string
-                const: Too large
-        "500":
-          description: |
-            `Unknown status`: a subscription status the table doesn't take yet (logged with the status). `Failed`: a
-            database failure. Either way Paddle retries.
-          headers:
-            Cache-Control:
-              $ref: "#/components/headers/WebhookCacheControl"
-          content:
-            text/plain:
-              schema:
-                type: string
-                enum: [Unknown status, Failed]
-
   /mail/events:
     post:
       operationId: receiveMailEvent
@@ -5975,24 +5687,6 @@ components:
         The session cookie `POST /login` sets (`session` when served over plain HTTP, as in local tests). Endpoints
         that take only this cookie say so with `security: [sessionCookie: []]`; a POST with it must also come from
         Folio's own origin (`Origin`, or `Sec-Fetch-Site: same-origin`).
-    paddleSignature:
-      type: apiKey
-      in: header
-      name: Paddle-Signature
-      description: |
-        Paddle's webhook signature, checked with node:crypto as Paddle's SDK does (`src/server/billing/signature.ts`).
-
-        - Header: `Paddle-Signature: ts=<unix seconds>;h1=<hex>`, `;`-separated `key=value` parts, at most 1,000
-          characters. `ts` is 1 to 12 digits; there is at least one `h1`, and there may be several while a secret is
-          being rotated. Other keys are ignored; a part without `=` is malformed.
-        - Signed content: `${ts}:${raw body}`, the body's bytes exactly as received, before parsing.
-        - Algorithm: HMAC-SHA256 keyed with the notification destination's secret as it is (UTF-8, not decoded),
-          as lowercase hex. The request passes when any `h1` matches, compared in constant time.
-        - Tolerance: `ts` within 5 seconds of the server's clock, either way (Paddle's SDK window), against replays.
-        - Secret: the `paddle_webhook_secret` systemd credential, else the `PADDLE_WEBHOOK_SECRET` environment variable
-          (16 to 200 characters, no whitespace).
-
-        Anything that fails is 401 `Bad signature`, logged with the time difference for a stale one, never the body.
     resendSvixSignature:
       type: apiKey
       in: header
@@ -6555,28 +6249,6 @@ components:
           schema:
             type: string
             const: Something went wrong. Try again in a few minutes.
-    BillingOff:
-      description: Billing isn't configured on this server (no `PADDLE_` settings), so the endpoint doesn't exist.
-      headers:
-        Cache-Control:
-          $ref: "#/components/headers/CacheControl"
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/Error"
-          example:
-            error: not_found
-    PaddleFailed:
-      description: Paddle's API refused, failed or timed out (10 s), or answered something unreadable; it is logged.
-      headers:
-        Cache-Control:
-          $ref: "#/components/headers/CacheControl"
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/Error"
-          example:
-            error: failed
     PublicNotFound:
       description: Not found.
       content:
@@ -9894,198 +9566,6 @@ components:
                 `key_rejected`: Anthropic answered 401 or 403. `billing`: 402. `busy`: 429, 529 or an overloaded or
                 rate-limit error mid-stream. `too_long`: 413, or a 400 saying the prompt is too long. `bad_format`: a
                 quiz or flashcards answer that didn't keep to the format. `failed`: anything else.
-    CheckoutBody:
-      type: object
-      additionalProperties: false
-      required: [cadence]
-      properties:
-        cadence:
-          type: string
-          enum: [month, year]
-          description: "`year` is the founding price while fewer than 100 founding subscriptions exist."
-    CheckoutAnswer:
-      type: object
-      additionalProperties: false
-      required: [transactionId, clientToken, env, email]
-      properties:
-        transactionId:
-          type: string
-          pattern: "^txn_[a-z0-9]{4,60}$"
-          description: The Paddle transaction Paddle.js opens.
-        clientToken:
-          type: string
-          pattern: "^(test|live)_[A-Za-z0-9]{8,100}$"
-          description: The client-side token to start Paddle.js with (`test_` on sandbox, `live_` on production).
-        env:
-          type: string
-          enum: [sandbox, production]
-        email:
-          description: The account's confirmed address that hasn't bounced, for the checkout to fill in.
-          oneOf:
-            - type: string
-              format: email
-            - type: "null"
-    PlanState:
-      type: object
-      additionalProperties: false
-      required: [billing, plan, source, subscription, foundingLeft]
-      properties:
-        billing:
-          type: boolean
-          description: Whether Pro can be bought on this server.
-        plan:
-          type: string
-          enum: [free, pro]
-        source:
-          type: string
-          enum: [admin, paid, given, free]
-          description: |
-            Where the plan comes from: the admin role, a paid subscription, an admin's grant, or none. A member who pays
-            and was also given Pro shows as `paid`.
-        subscription:
-          description: The newest live subscription, else the newest of any status; null without one. No Paddle ids.
-          oneOf:
-            - $ref: "#/components/schemas/SubscriptionView"
-            - type: "null"
-        foundingLeft:
-          type: integer
-          minimum: 0
-          maximum: 100
-          description: Founding spots left (100 when billing is off).
-    SubscriptionView:
-      type: object
-      additionalProperties: false
-      required: [cadence, founding, status, periodEndsAt, cancelAt, endedAt]
-      properties:
-        cadence:
-          type: string
-          enum: [month, year]
-        founding:
-          type: boolean
-        status:
-          type: string
-          enum: [active, trialing, past_due, paused, canceled]
-          description: "`active`, `trialing` and `past_due` are Pro; `paused` and `canceled` are Free."
-        periodEndsAt:
-          description: When the paid period ends (and it renews, unless a cancel is scheduled); null once canceled.
-          oneOf:
-            - $ref: "#/components/schemas/Timestamp"
-            - type: "null"
-        cancelAt:
-          description: A cancel scheduled for the period's end; null once canceled.
-          oneOf:
-            - $ref: "#/components/schemas/Timestamp"
-            - type: "null"
-        endedAt:
-          description: When a canceled subscription ended; null otherwise.
-          oneOf:
-            - $ref: "#/components/schemas/Timestamp"
-            - type: "null"
-    PaddleEvent:
-      type: object
-      additionalProperties: true
-      required: [event_id, event_type, occurred_at]
-      description: |
-        Paddle's webhook envelope. Only these fields are read; Paddle's others (`notification_id`, ...) are allowed and
-        ignored, so this is the one place objects are open.
-      properties:
-        event_id:
-          type: string
-          minLength: 1
-          maxLength: 100
-          description: Recorded once; a repeat is answered 200 `Already recorded`.
-        event_type:
-          type: string
-          minLength: 1
-          maxLength: 100
-          description: One of the handled types, else 200 `Ignored`.
-          examples: [subscription.updated]
-        occurred_at:
-          type: string
-          maxLength: 40
-          description: A date; an event older than the row's last one doesn't overwrite it.
-          examples: ["2026-11-20T09:30:00.000Z"]
-        data:
-          description: For a `subscription.*` event, the subscription entity; for `transaction.completed`, not read.
-          anyOf:
-            - $ref: "#/components/schemas/PaddleSubscriptionEntity"
-            - {}
-    PaddleSubscriptionEntity:
-      type: object
-      additionalProperties: true
-      required: [id, status, items]
-      description: |
-        The fields Folio reads from a subscription entity. A missing or wrong `id`, price, cycle or status is 400 `Not a
-        subscription`, except a status string the table doesn't take yet, which is 500 `Unknown status`.
-      properties:
-        id:
-          type: string
-          pattern: "^sub_[a-z0-9]{4,60}$"
-        status:
-          type: string
-          enum: [active, trialing, past_due, paused, canceled]
-        customer_id:
-          type: string
-          pattern: "^ctm_[a-z0-9]{4,60}$"
-          description: Kept for the customer portal; anything else is stored as none.
-        custom_data:
-          type: object
-          additionalProperties: true
-          properties:
-            folio_user:
-              type: string
-              pattern: '^[1-9]\d{0,15}$'
-              description: |
-                The account's id, copied by Paddle from the checkout's transaction. Missing or malformed keeps the
-                account the row already has; an id with no account is stored without one and logged.
-        items:
-          type: array
-          description: The first item with a `price` is read.
-          items:
-            type: object
-            additionalProperties: true
-            properties:
-              price:
-                type: object
-                additionalProperties: true
-                required: [id]
-                properties:
-                  id:
-                    type: string
-                    pattern: "^pri_[a-z0-9]{4,60}$"
-                    description: The founding price id (PADDLE_PRICE_FOUNDING) marks a founding subscription.
-                  billing_cycle:
-                    $ref: "#/components/schemas/PaddleBillingCycle"
-        billing_cycle:
-          $ref: "#/components/schemas/PaddleBillingCycle"
-        current_billing_period:
-          type: [object, "null"]
-          additionalProperties: true
-          properties:
-            ends_at:
-              type: string
-        scheduled_change:
-          type: [object, "null"]
-          additionalProperties: true
-          description: A change whose `action` is `cancel` sets the cancel date from `effective_at`.
-          properties:
-            action:
-              type: string
-            effective_at:
-              type: string
-        canceled_at:
-          type: [string, "null"]
-        created_at:
-          type: [string, "null"]
-    PaddleBillingCycle:
-      type: object
-      additionalProperties: true
-      required: [interval]
-      description: The price's cycle, or the subscription's when the price has none; must be month or year.
-      properties:
-        interval:
-          type: string
-          enum: [month, year]
     ResendMailEvent:
       type: object
       additionalProperties: true
