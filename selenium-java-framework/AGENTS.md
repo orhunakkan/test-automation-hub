@@ -66,6 +66,12 @@ Follows Selenium's [Generating application state](https://www.selenium.dev/docum
 - Only the sign-in tests (`SignInTest`) go through the form, because the form is what they test.
 - **Access tokens (API tests only):** Folio also accepts `Authorization: Bearer <token>` on `/api/me`, the `/api/tokens` endpoints and the shelves endpoints. `AccessToken.create("member")` (`support/AccessToken.java`) gets one from `POST /api/tokens` with REST Assured (a `Map` body of `username`, `password`, `name`, `expiresInDays: 1`; no `Origin` needed) and throws if that fails. A test sends it with `.auth().oauth2(token)` and calls `AccessToken.revoke(token)` in `@AfterEach`. Only `TokensTest` calls `POST /api/tokens` itself, because creating is what it tests. Build JSON bodies that hold credentials from a `Map`, never by joining strings, so any character in a password is escaped. An account can have only 10 live tokens, so a token that isn't revoked holds a slot until it expires.
 
+## Wait for hydration
+
+Before a test clicks or types on a page, open it with the page object's `open()` (`open(path)` on `BookPage` and `ReaderPage`), which waits for `<html data-hydrated="true">`. Don't use `driver.get` and then interact.
+
+Firefox fires `load` before the route's code chunk has arrived. A click or a form submit in that window starts a navigation that aborts the chunk's download, and TanStack Router answers the failed import (`error loading dynamically imported module`) by reloading the page, which throws the action away: the sign-in form comes back empty, or the reader stays on page 1. This was issue #3. A test that only reads the page, or runs an accessibility scan (which waits for hydration itself), can navigate directly.
+
 ## The member's book
 
 Folio has no public books: a signed-out library is empty, and each account reads only the books it imported. The library, book, reader and contents-drawer tests therefore call `SignIn.as(driver, "member")` and use the member's own Pride and Prejudice.

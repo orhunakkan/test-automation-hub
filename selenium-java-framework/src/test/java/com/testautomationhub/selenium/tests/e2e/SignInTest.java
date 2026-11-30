@@ -19,7 +19,7 @@ class SignInTest extends BrowserTest {
   void memberSignsIn() {
     SignInPage signInPage = new SignInPage(driver);
     LibraryPage libraryPage = new LibraryPage(driver);
-    driver.get(Config.get("baseUrl") + "/login");
+    signInPage.open();
     signInPage.signIn(Config.get("memberUsername"), Config.get("memberPassword"));
     new WebDriverWait(driver, Duration.ofSeconds(10))
         .until(ExpectedConditions.urlToBe(Config.get("baseUrl") + "/library"));
@@ -31,7 +31,7 @@ class SignInTest extends BrowserTest {
   void adminSignsIn() {
     SignInPage signInPage = new SignInPage(driver);
     LibraryPage libraryPage = new LibraryPage(driver);
-    driver.get(Config.get("baseUrl") + "/login");
+    signInPage.open();
     signInPage.signIn(Config.get("adminUsername"), Config.get("adminPassword"));
     new WebDriverWait(driver, Duration.ofSeconds(10))
         .until(ExpectedConditions.urlToBe(Config.get("baseUrl") + "/library"));
@@ -42,7 +42,7 @@ class SignInTest extends BrowserTest {
   @DisplayName("wrong password is refused")
   void wrongPasswordIsRefused() {
     SignInPage signInPage = new SignInPage(driver);
-    driver.get(Config.get("baseUrl") + "/login");
+    signInPage.open();
     signInPage.signIn("e2e-no-such-user", "not-the-password");
     new WebDriverWait(driver, Duration.ofSeconds(10)).until(d -> signInPage.error().isDisplayed());
     assertThat(signInPage.error().getText()).isEqualTo("Username or password is incorrect.");

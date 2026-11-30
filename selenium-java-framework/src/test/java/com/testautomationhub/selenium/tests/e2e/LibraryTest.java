@@ -31,7 +31,7 @@ class LibraryTest extends BrowserTest {
     BookPage bookPage = new BookPage(driver);
     SignIn.as(driver, "member");
     String id = MemberBook.id(driver);
-    driver.get(Config.get("baseUrl") + "/library");
+    libraryPage.open();
     libraryPage.book("u-" + id).click();
     new WebDriverWait(driver, Duration.ofSeconds(10)).until(d -> bookPage.title().isDisplayed());
     assertThat(bookPage.title().getText()).isEqualTo(MemberBook.TITLE);

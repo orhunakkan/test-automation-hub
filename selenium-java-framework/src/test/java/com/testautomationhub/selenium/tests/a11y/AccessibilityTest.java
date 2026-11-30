@@ -63,7 +63,7 @@ class AccessibilityTest extends BrowserTest {
   @DisplayName("sign-in error is accessible")
   void signInErrorIsAccessible() {
     SignInPage signInPage = new SignInPage(driver);
-    driver.get(Config.get("baseUrl") + "/login");
+    signInPage.open();
     signInPage.signIn("e2e-no-such-user", "not-the-password");
     new WebDriverWait(driver, Duration.ofSeconds(10)).until(d -> signInPage.error().isDisplayed());
     assertThat(signInPage.error().getText()).isEqualTo("Username or password is incorrect.");
