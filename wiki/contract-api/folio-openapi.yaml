@@ -629,7 +629,8 @@ paths:
 
         **Finishing** (an invite in `invite` or `open` mode, a mailed link only in `open` mode). The link is checked,
         then the username (`^[a-z0-9][a-z0-9_-]{2,31}$` after trimming and lowercasing; a reserved name such as
-        `admin` is refused as `taken`), then the password policy, then the confirmation. Each refusal counts against
+        `admin` is refused as `taken` here), then the password policy, then the confirmation, and last, as the
+        account is made, a username another account has (`taken`). Each refusal counts against
         the link, which dies at the 10th. The account is a `member`, made in one transaction (one link makes one
         account), and is signed in at once: any session the cookie named is ended and a new one set. An invite works
         once, for 7 days.
@@ -1416,15 +1417,16 @@ paths:
         - `speech-model` (the ElevenLabs voice model for read aloud): the same, answered with
           `?<code>&provider=elevenlabs#speech-model` (`error=invalid`, `status=speech-model-saved`, `error=failed`).
         - Anything else needs `provider` to be `anthropic`, `openai` or `elevenlabs`, else `?error=invalid` (no
-          provider, no fragment). Then the key limit: 10 `api_key.saved`, `api_key.deleted` and `api_key.rejected`
-          events in the last hour, all providers together, answer `error=limit` for every intent below, deletes
-          included. Then:
-          - `save`: the key is trimmed, then shape-checked before anything leaves the server: Anthropic needs
-            `sk-ant-`, 20–300 characters, no whitespace (`error=openai` for an OpenAI-shaped key, else
-            `error=shape`); OpenAI needs `sk-` but not `sk-ant-`, 20–300 characters, no whitespace (`error=anthropic`
-            for an `sk-ant-` key, else `error=shape`); ElevenLabs needs 20–300 characters, no whitespace
-            (`error=shape`), and not an `sk-ant-` key (`error=anthropic`). Then the provider checks it (10 s, no
-            redirects): Anthropic `GET {ANTHROPIC_API_BASE}/v1/models?limit=1` with `x-api-key`, OpenAI
+          provider, no fragment), and `intent` to be `save` or `delete`, else `error=invalid`. A `save`'s key is then
+          trimmed and shape-checked before anything leaves the server: Anthropic needs `sk-ant-`, 20–300 characters,
+          no whitespace (`error=openai` for an OpenAI-shaped key, else `error=shape`); OpenAI needs `sk-` but not
+          `sk-ant-`, 20–300 characters, no whitespace (`error=anthropic` for an `sk-ant-` key, else `error=shape`);
+          ElevenLabs needs 20–300 characters, no whitespace (`error=shape`), and not an `sk-ant-` key
+          (`error=anthropic`). None of these count towards the key limit, which comes next: 10 `api_key.saved`,
+          `api_key.deleted` and `api_key.rejected` events in the last hour, all providers together, answer
+          `error=limit` for a save or a delete. Then:
+          - `save`: the provider checks the key (10 s, no redirects): Anthropic
+            `GET {ANTHROPIC_API_BASE}/v1/models?limit=1` with `x-api-key`, OpenAI
             `GET {OPENAI_API_BASE}/v1/models` with `Authorization: Bearer`, ElevenLabs
             `GET {ELEVENLABS_API_BASE}/v2/voices?page_size=1` with `xi-api-key`. 200 saves it → `status=saved`;
             Anthropic or OpenAI 401/403, or ElevenLabs 401 → `error=rejected`; ElevenLabs 403 (the key can't
@@ -1432,7 +1434,6 @@ paths:
             any other status, a timeout or a network error → `error=unavailable`. Saving replaces any earlier key of
             that provider.
           - `delete`: deletes the provider's key, if there is one → `status=deleted`.
-          - any other intent → `error=invalid`.
           - a database failure, or no KEK configured (after the provider accepted the key) → `error=failed`.
 
         What is stored: the key encrypted with AES-256-GCM under the server's KEK (a fresh 12-byte IV, the auth tag,
@@ -4643,10 +4644,11 @@ paths:
         the pages they cover (the current chapter so far, or the chapter before it as well under 3,000), else 422.
 
         Checks, in order, all answered as JSON before the stream starts: same origin (403), a session (401), the book
-        (404), the body (415, 413, 400), the position (400), for a quiz or flashcards the amount
-        read (422), the hourly limit (429 `limit`), a saved key for the model's provider (409), the size (413
-        `too_long`: the book text is estimated at 2.5 characters a token, at most 800,000 tokens). After that the
-        answer is 200 and anything that goes wrong arrives as an `error` event in the stream.
+        (404), the body (415, 413, 400), the position (400), the prompt (404 `no_prompt`, then 400 when its kind
+        doesn't fit the quote), for a quiz or flashcards a Claude model (409 `needs_claude`) and the amount read
+        (422), a saved key for the model's provider (409 `no_key`), the size (413 `too_long`: the book text is
+        estimated at 2.5 characters a token, at most 800,000 tokens), then the hourly limit (429 `limit`). After that
+        the answer is 200 and anything that goes wrong arrives as an `error` event in the stream.
 
         Audited as `book.asked` (book, models, token counts, stop reason, action, item count), never the question,
         the book text or the answer.
