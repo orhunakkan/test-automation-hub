@@ -1264,10 +1264,11 @@ paths:
 
         - `change-password`: `password` and `confirm` differ → `?error=mismatch#password`; the new password breaks
           the policy → `?error=policy&reason=<short|long|username>#password` (fewer than 15 or more than 256
-          characters after NFC, or the username itself, case ignored); the current password is wrong, over 1,024
-          characters, or the username is locked → `?error=current#password` (checked in that order, so only the last
-          check counts towards the lock). Success → `?status=password-changed`: the hash is replaced, every other
-          session and every access token of the account end, and this session's cookie stays as it is.
+          characters after NFC, or the username itself, case ignored); the username is locked, or the current
+          password is over 1,024 characters or wrong → `?error=current#password` (checked in that order: a wrong or
+          overlong password counts towards the lock, a re-check while locked doesn't). Success →
+          `?status=password-changed`: the hash is replaced, every other session and every access token of the account
+          end, and this session's cookie stays as it is.
         - `revoke-others`: ends every other session and every access token → `?status=signed-out-others#sessions`.
         - `token-revoke`: `token` is a token id. Another account's id, or one that isn't a UUID, gets the same answer
           and changes nothing → `?status=token-revoked#access-tokens`.
@@ -4479,8 +4480,9 @@ paths:
         `mp3_44100_128` and the answer says `format: standard`, which the browser should then ask for. 20 s deadline,
         aborted when the browser goes away. No redirects are followed.
 
-        The audio is not streamed: it comes back inside the JSON answer as base64 MP3, never cached. Only a successful
-        generation counts towards the hourly limit (in `speech_usage`, per minute).
+        The audio is not streamed: it comes back inside the JSON answer as base64 MP3, never cached. The utterance's
+        characters count towards the hourly limit (in `speech_usage`, per minute) before ElevenLabs is asked, so a
+        generation that fails counts too.
 
         Checks, in order: same origin (403), a session (401), the body (415, 413, 400), the input (400), the book and
         chapter (404), the span (400), a saved ElevenLabs key (409 `no_key`), the hourly limit (429), then ElevenLabs.
