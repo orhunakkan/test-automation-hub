@@ -5793,8 +5793,9 @@ components:
         const: private, no-store
     WwwAuthenticate:
       description: |
-        `Bearer` when no credentials were sent; `Bearer error="invalid_token"` when a token was sent but is malformed,
-        unknown, expired, idle or its account disabled.
+        `Bearer` when no credentials were sent, or an `Authorization` header with another scheme (such as `Basic`);
+        `Bearer error="invalid_token"` when a bearer token was sent but is malformed, unknown, expired, idle or its
+        account disabled.
       schema:
         type: string
         enum: [Bearer, Bearer error="invalid_token"]
