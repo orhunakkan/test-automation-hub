@@ -4727,8 +4727,9 @@ paths:
                 const: Forbidden
         "404":
           description: |
-            The book is unknown to this instance: a catalogue slug that isn't in its catalogue, or a private book that
-            isn't one of the caller's own ready books. A private audiobook is 404 too, since it has no text.
+            `not_found`: the book is unknown to this instance: a catalogue slug that isn't in its catalogue, or a
+            private book that isn't one of the caller's own ready books. A private audiobook is 404 too, since it has no
+            text. `no_prompt`: the `prompt` isn't one of the account's Ask prompts.
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
@@ -4736,10 +4737,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AskRefusal"
-              example:
-                error: not_found
+              examples:
+                notFound:
+                  value:
+                    error: not_found
+                noPrompt:
+                  value:
+                    error: no_prompt
         "409":
-          description: The account has no key saved for the chosen model's provider, Anthropic or OpenAI.
+          description: |
+            `no_key`: the account has no key saved for the chosen model's provider, Anthropic or OpenAI.
+            `needs_claude`: a `quiz` or `flashcards` with a GPT model, which can't cite the book's pages.
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControl"
@@ -4747,8 +4755,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AskRefusal"
-              example:
-                error: no_key
+              examples:
+                noKey:
+                  value:
+                    error: no_key
+                needsClaude:
+                  value:
+                    error: needs_claude
         "413":
           description: |
             `invalid`: the body is over 128 KB. `too_long`: the book text the question needs is estimated at more than
@@ -9375,7 +9388,8 @@ components:
       required: [position, wholeBook, question]
       description: |
         `explain` and `define` need a `quote`; `summary`, `recap`, `quiz` and `flashcards` refuse one; no `action`
-        goes with `highlights: true`. Anything else is 400.
+        goes with `highlights: true`. A `prompt` goes with no `action` and no `highlights: true`, and `spoken` with no
+        `action`, `prompt` or `highlights: true`. Anything else is 400.
       properties:
         position:
           $ref: "#/components/schemas/AskPosition"
@@ -9413,6 +9427,17 @@ components:
           type: string
           enum: [explain, summary, recap, define, quiz, flashcards]
           description: A button's fixed request. Absent for a typed question; null is refused.
+        prompt:
+          allOf:
+            - $ref: "#/components/schemas/Uuid"
+          description: |
+            The id of one of the account's own Ask prompts, whose instruction the server adds and whose name stands in
+            for the question. Another account's prompt, or one that's gone, is 404 `no_prompt`. A `passage` prompt
+            needs a `quote` and a `pages` prompt refuses one, else 400. Absent for none; null is refused.
+        spoken:
+          type: boolean
+          const: true
+          description: The question was asked aloud. Only `true`, which the audit event records; absent otherwise.
     AskRefusal:
       type: object
       additionalProperties: false
@@ -9421,7 +9446,7 @@ components:
       properties:
         error:
           type: string
-          enum: [signed_out, not_found, invalid, too_little, no_key, too_long, failed]
+          enum: [signed_out, not_found, no_prompt, invalid, too_little, no_key, needs_claude, too_long, failed]
     AskLimitError:
       type: object
       additionalProperties: false
