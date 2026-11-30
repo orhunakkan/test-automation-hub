@@ -25,7 +25,9 @@ info:
       over the raw body instead.
 
     A cookie request that changes something must come from Folio's own origin (`Origin`, or `Sec-Fetch-Site:
-    same-origin`), else a plain-text 403. Admin-only operations answer a member with 404, so a member learns nothing.
+    same-origin`), else a plain-text 403; a cookie GET is never refused for its origin. A request with an
+    `Authorization` header and an `Origin` from another site is a 403 too, a GET included. Admin-only operations
+    answer a member with 404, so a member learns nothing.
 
     **Gates and limits** are on each operation as vendor extensions, and in its description: `x-admin-only`,
     `x-rate-limit`, `x-quota` and `x-outside-services` (Anthropic, OpenAI, ElevenLabs, Wikimedia, Open Library,
@@ -5927,8 +5929,10 @@ components:
             error: signed_out
     ForeignOrigin:
       description: |
-        An `Origin` header from another site. A cookie request (no `Authorization` header) that changes something
-        must also come from Folio's own origin.
+        The request isn't from Folio's own origin. With an `Authorization` header, any `Origin` from another site is
+        refused, a GET's too. A cookie request that changes something (any method but GET) is refused when its
+        `Origin` is another site's, or when it has no `Origin` and no `Sec-Fetch-Site: same-origin`. A cookie GET is
+        never refused for its origin: signed out, it is a 401.
       headers:
         Cache-Control:
           $ref: "#/components/headers/CacheControl"
