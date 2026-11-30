@@ -1742,8 +1742,8 @@ paths:
             `invalid`: the body isn't a JSON object, has an unknown or missing field or a wrong type, an empty title or
             author, a language that isn't a BCP 47 tag, a bad ISBN or year, a description over 4,000 or publisher over
             200 characters, or `images` that don't fit (over 500 pictures or 30 MB, or bytes fewer than the count or
-            more than 900 KB a picture). `too-long`: a title over 300 or an author over 200 characters once cleaned,
-            or more than 1,000 chapters.
+            more than 900 KB a picture). `too-long`: a title over 300, an author over 200 or a language over 35
+            characters once cleaned, or more than 1,000 chapters.
           content:
             application/json:
               schema:
