@@ -1,4 +1,4 @@
-import { test, expect, member } from '../../fixtures/index.js';
+import { test, expect, member, memberBook } from '../../fixtures/index.js';
 import { AccountPage } from '../../pages/account-page.js';
 import { BookPage } from '../../pages/book-page.js';
 import { LibraryPage } from '../../pages/library-page.js';
@@ -9,20 +9,6 @@ test('library is accessible', async ({ page, axeViolations }) => {
   const libraryPage = new LibraryPage(page);
   await libraryPage.open();
   await expect(libraryPage.heading).toBeVisible();
-  expect(await axeViolations()).toEqual([]);
-});
-
-test('book page is accessible', async ({ page, axeViolations }) => {
-  const bookPage = new BookPage(page);
-  await page.goto('/library/jane-austen/pride-and-prejudice');
-  await expect(bookPage.title).toHaveText('Pride and Prejudice');
-  expect(await axeViolations()).toEqual([]);
-});
-
-test('reader is accessible', async ({ page, axeViolations }) => {
-  const readerPage = new ReaderPage(page);
-  await readerPage.open('/read/pride-and-prejudice/chapter-1');
-  await expect(readerPage.pageLabel).toContainText('Chapter 1 · Page 1 of');
   expect(await axeViolations()).toEqual([]);
 });
 
@@ -56,6 +42,20 @@ test.describe('signed in', () => {
     await accountPage.open();
     await expect(page).toHaveURL('/account');
     await expect(accountPage.title).toBeVisible();
+    expect(await axeViolations()).toEqual([]);
+  });
+
+  test('book page is accessible', async ({ page, axeViolations, memberBookId }) => {
+    const bookPage = new BookPage(page);
+    await page.goto(`/account/books/${memberBookId}`);
+    await expect(bookPage.title).toHaveText(memberBook.title);
+    expect(await axeViolations()).toEqual([]);
+  });
+
+  test('reader is accessible', async ({ page, axeViolations, memberBookId }) => {
+    const readerPage = new ReaderPage(page);
+    await readerPage.open(`/read/u-${memberBookId}/chapter-1`);
+    await expect(readerPage.pageLabel).toContainText('Chapter 1 · Page 1 of');
     expect(await axeViolations()).toEqual([]);
   });
 });

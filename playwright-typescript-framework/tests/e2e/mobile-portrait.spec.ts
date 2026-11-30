@@ -1,4 +1,4 @@
-import { test, expect } from '../../fixtures/index.js';
+import { test, expect, member } from '../../fixtures/index.js';
 import { LibraryPage } from '../../pages/library-page.js';
 import { ReaderPage } from '../../pages/reader-page.js';
 
@@ -17,10 +17,14 @@ test('menu opens the drawer', async ({ page }) => {
   await expect(libraryPage.menuLibraryLink).toBeVisible();
 });
 
-test('reader uses a contents drawer', async ({ page }) => {
-  const readerPage = new ReaderPage(page);
-  await readerPage.open('/read/pride-and-prejudice/chapter-1');
-  await readerPage.openContents();
-  await expect(readerPage.contentsDrawer).toBeVisible();
-  await expect(readerPage.contentsClose).toBeVisible();
+test.describe('signed in', () => {
+  test.use({ storageState: member.authFile });
+
+  test('reader uses a contents drawer', async ({ page, memberBookId }) => {
+    const readerPage = new ReaderPage(page);
+    await readerPage.open(`/read/u-${memberBookId}/chapter-1`);
+    await readerPage.openContents();
+    await expect(readerPage.contentsDrawer).toBeVisible();
+    await expect(readerPage.contentsClose).toBeVisible();
+  });
 });

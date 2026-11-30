@@ -39,7 +39,7 @@ export class LibraryPage {
   }
 
   book(title: string) {
-    return this.page.getByRole('link', { name: title });
+    return this.page.getByRole('link', { name: new RegExp(`^${title}`) });
   }
 
   async openMenu() {

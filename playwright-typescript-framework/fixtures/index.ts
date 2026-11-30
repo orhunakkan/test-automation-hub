@@ -1,7 +1,19 @@
+import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect } from '@playwright/test';
+import { MyBooksPage } from '../pages/my-books-page.js';
 
 export type User = { username: string; password: string; authFile: string };
+
+type BookContent = { book: { title: string }; chapters: object[] };
+
+const content: BookContent = JSON.parse(readFileSync(new URL('./pride-and-prejudice.json', import.meta.url), 'utf8'));
+
+export const memberBook = {
+  title: content.book.title,
+  idFile: 'playwright/.auth/member-book.json',
+};
 
 export const member: User = {
   username: process.env.MEMBER_USERNAME!,
@@ -18,6 +30,8 @@ export const admin: User = {
 type Fixtures = {
   signIn: (user: User) => Promise<void>;
   memberToken: string;
+  seedMemberBook: () => Promise<string>;
+  memberBookId: string;
   axeViolations: () => Promise<string[]>;
 };
 
@@ -48,6 +62,37 @@ export const test = base.extend<Fixtures>({
       data: { intent: 'revoke' },
       headers: { Authorization: `Bearer ${token}` },
     });
+  },
+  seedMemberBook: async ({ page, baseURL }, use) => {
+    await use(async () => {
+      const myBooksPage = new MyBooksPage(page);
+      await myBooksPage.open();
+      const book = myBooksPage.book(memberBook.title);
+      if ((await book.count()) > 0) {
+        return (await book.first().getAttribute('data-key'))!;
+      }
+      const headers = { Origin: new URL(baseURL!).origin };
+      const started = await page.request.post('/account/books/new', { data: content.book, headers });
+      if (started.status() !== 201) {
+        throw new Error(`Book import failed: POST /account/books/new returned ${started.status()}`);
+      }
+      const { id } = await started.json();
+      for (const [position, chapter] of content.chapters.entries()) {
+        const uploaded = await page.request.post(`/account/books/${id}/chapters/${position}`, { data: chapter, headers });
+        if (!uploaded.ok()) {
+          throw new Error(`Book import failed: POST /account/books/${id}/chapters/${position} returned ${uploaded.status()}`);
+        }
+      }
+      const finished = await page.request.post(`/account/books/${id}/finish`, { headers });
+      if (!finished.ok()) {
+        throw new Error(`Book import failed: POST /account/books/${id}/finish returned ${finished.status()}`);
+      }
+      return id;
+    });
+  },
+  memberBookId: async ({}, use) => {
+    const { id } = JSON.parse(await readFile(memberBook.idFile, 'utf8'));
+    await use(id);
   },
   axeViolations: async ({ page }, use) => {
     await use(async () => {

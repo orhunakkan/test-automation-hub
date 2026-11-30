@@ -56,7 +56,8 @@ Before you finish a change, run `typecheck`, `lint`, `format:check` and the test
 ## Layout
 
 ```
-fixtures/index.ts    # exports `test`, `expect`, the `member` and `admin` users, and the `signIn`, `memberToken` and `axeViolations` fixtures
+fixtures/index.ts    # exports `test`, `expect`, the `member` and `admin` users, `memberBook`, and the `signIn`, `memberToken`, `seedMemberBook`, `memberBookId` and `axeViolations` fixtures
+fixtures/pride-and-prejudice.json  # the member's book
 pages/               # page objects
 tests/
 ├── auth.setup.ts    # the `setup` project: saves each user's signed-in session
@@ -77,11 +78,20 @@ playwright.config.ts
 
 Follows Playwright's [Authentication](https://playwright.dev/docs/auth) guide. Tests start signed out.
 
-- **Saved sessions:** the `setup` project (`tests/auth.setup.ts`) runs before `chromium` and `firefox`. It signs the member and the admin in once each and saves their sessions to `playwright/.auth/member.json` and `admin.json`. A test that only needs to be signed in opts in with `test.use({ storageState: member.authFile })`.
+- **Saved sessions:** the `setup` project (`tests/auth.setup.ts`) runs before `chromium`, `firefox` and the two portrait mobile projects. It signs the member and the admin in once each and saves their sessions to `playwright/.auth/member.json` and `admin.json`. A test that only needs to be signed in opts in with `test.use({ storageState: member.authFile })`.
 - **`signIn(user)` fixture:** signs a user in with a `POST /login` request, not the form, into the test's own browser context. It sends the `Origin` header Folio requires, and throws if Folio doesn't redirect to `/library`.
 - **Tests that end the session**, such as signing out or changing the password, call `signIn` for a session of their own. Folio deletes the session on sign-out, so a saved session would stop working for every other test in the run.
 - Only the sign-in tests (`tests/e2e/sign-in.spec.ts`) go through the form, because the form is what they test.
 - **Access tokens (API tests only):** Folio also accepts `Authorization: Bearer <token>` on `/api/me`, the `/api/tokens` endpoints and the shelves endpoints. The `memberToken` fixture creates a member token with `POST /api/tokens` (JSON `username`, `password`, `name`, `expiresInDays: 1`; no `Origin` needed), throws if that fails, and revokes the token with `POST /api/tokens/current` and `{ "intent": "revoke" }` when the test ends. A test sends it in `headers` on each request. Only the token-creation test (`tests/api/tokens.spec.ts`) calls `POST /api/tokens` itself, because creating is what it tests. An account can have only 10 live tokens, so a token that isn't revoked holds a slot until it expires.
+
+## The member's book
+
+Folio has no public books: a signed-out library is empty, and each account reads only the books it imported. The library, book, reader and contents-drawer tests therefore sign in as the member (`storageState: member.authFile`) and use the member's own Pride and Prejudice.
+
+- **Seeding:** the `setup` project's "seed the member's book" step calls the `seedMemberBook` fixture. It looks the title up on `/account/books` (`pages/my-books-page.ts`) and, only when it's missing, imports `fixtures/pride-and-prejudice.json` (chapter 1, two pages) with `POST /account/books/new`, `POST /account/books/<id>/chapters/<position>` and `POST /account/books/<id>/finish`, sending the `Origin` header. It writes the id to `playwright/.auth/member-book.json`. The book is kept between runs, because Folio allows only 10 imports an hour. Don't delete it in a test.
+- **`memberBookId` fixture:** reads that id. Tests open `/account/books/<id>` and `/read/u-<id>/chapter-1`. `chromium-pixel-10-pro` and `chromium-galaxy-tab-s9` depend on `setup` for it.
+- **Reading position:** the member's place in the book syncs through Folio, so the book page's button says "Continue reading" and opens the saved page once any run has turned a page. "start reading" accepts either. Opening `/read/u-<id>/chapter-1` always shows page 1.
+- **Library links:** once there's a reading history, the library's "Continue reading" rail has a "Resume Pride and Prejudice" link, so `LibraryPage.book(title)` matches link names that start with the title.
 
 ## Accessibility
 

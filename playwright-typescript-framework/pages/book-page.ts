@@ -6,6 +6,6 @@ export class BookPage {
 
   constructor(page: Page) {
     this.title = page.getByRole('heading', { level: 1 });
-    this.startReading = page.getByRole('link', { name: 'Start reading' });
+    this.startReading = page.getByRole('link', { name: /^(Start|Continue) reading$/ });
   }
 }
