@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Folio API",
-    "description": "**Signing in.** Each operation's `security` says what it takes:\n\n- **Bearer token or cookie** (the default: `GET /api/tokens`, `POST /api/tokens/{tokenId}`, `GET /api/me` and\n  the three shelves endpoints): exchange a username and password for a token at `POST /api/tokens`, then send\n  `Authorization: Bearer <token>`. With that header present it alone decides; the cookie is no fallback.\n- **Session cookie only** (`security: [sessionCookie: []]`): everything else under `/account`, plus\n  `POST /confirm-email` and `POST /read/{book}/ask`. A bearer token is ignored there, so a request with only a\n  token is signed out (401 without `WWW-Authenticate`, or a 303 or 302 to `/login`). The cookie comes from the\n  `POST /login` form, `POST /passkeys/sign-in` (a passkey) or finishing a sign-up at `POST /signup`.\n- **Cookie optional** (`security: [{}, sessionCookie: []]`): `POST /logout`, and `GET /offline/{file}`, where a\n  catalogue book is anyone's and a private one needs its owner's cookie.\n- **Public** (`security: []`): `POST /api/tokens` (it takes the password itself), the sign-in, sign-up and\n  password-reset forms, the passkey sign-in, public files, the manifest and the health check.\n- **Signed webhook**: `POST /mail/events` (`resendSvixSignature`) takes no account; it checks an HMAC signature\n  over the raw body instead.\n\nA cookie request that changes something must come from Folio's own origin (`Origin`, or `Sec-Fetch-Site:\nsame-origin`), else a plain-text 403. Admin-only operations answer a member with 404, so a member learns nothing.\n\n**Gates and limits** are on each operation as vendor extensions, and in its description: `x-admin-only`,\n`x-rate-limit`, `x-quota` and `x-outside-services` (Anthropic, ElevenLabs, Wikimedia, Open Library, Resend). Every\naccount has the same limits. The numbers in `x-quota` are the defaults: an operator sets the book, article, audio\nand picture limits for the whole instance with the `LIMIT_*` settings.\n\n**Form posts.** Pages that are also form targets (`/login`, `/signup`, `/account`, `/account/api-keys` and others)\ntake `application/x-www-form-urlencoded` or `multipart/form-data` and answer with a `303` whose `Location` carries\nthe outcome (`?status=…` or `?error=…`); only the post is described here, not the HTML page. The form handlers set\nno byte cap, ignore fields they don't use and read a missing field as empty: the form schemas are what Folio's\nown pages send.\n\n**JSON bodies** are `Content-Type: application/json` (else 415) under each operation's size cap (else 413).\nUnknown fields and wrong types are refused with 400 `invalid`, never ignored. Uploads of a private book's\nchapters, pictures, cover and audiobook files are raw bodies, step by step, as each operation says.\n\n**Errors** are JSON `{ \"error\": \"<code>\" }` (the `Error` schema, or a schema of its own when the body carries\nmore), except a foreign `Origin`, which is a plain-text 403, and the file and download routes, which answer\nplain text. The private book import's first steps use hyphenated codes (`signed-out`, `not-found`).\n\n**Caching.** Every JSON answer about an account is `Cache-Control: private, no-store`. A request that carries a\nsession cookie gets `private, no-store` on every answer, public files included (src/start.ts).\n\n**Another account's** token, shelf, book, highlight or other record is a 404 `not_found`, never a 403.\n",
+    "description": "**Signing in.** Each operation's `security` says what it takes:\n\n- **Bearer token or cookie** (the default: `GET /api/tokens`, `POST /api/tokens/{tokenId}`, `GET /api/me` and\n  the three shelves endpoints): exchange a username and password for a token at `POST /api/tokens`, then send\n  `Authorization: Bearer <token>`. With that header present it alone decides; the cookie is no fallback.\n- **Session cookie only** (`security: [sessionCookie: []]`): everything else under `/account`, plus\n  `POST /confirm-email` and `POST /read/{book}/ask`. A bearer token is ignored there, so a request with only a\n  token is signed out (401 without `WWW-Authenticate`, or a 303 or 302 to `/login`). The cookie comes from the\n  `POST /login` form, `POST /passkeys/sign-in` (a passkey) or finishing a sign-up at `POST /signup`.\n- **Cookie optional** (`security: [{}, sessionCookie: []]`): `POST /logout`, and `GET /offline/{file}`, where a\n  catalogue book is anyone's and a private one needs its owner's cookie.\n- **Public** (`security: []`): `POST /api/tokens` (it takes the password itself), the sign-in, sign-up and\n  password-reset forms, the passkey sign-in, public files, the manifest and the health check.\n- **Signed webhook**: `POST /mail/events` (`resendSvixSignature`) takes no account; it checks an HMAC signature\n  over the raw body instead.\n\nA cookie request that changes something must come from Folio's own origin (`Origin`, or `Sec-Fetch-Site:\nsame-origin`), else a plain-text 403. Admin-only operations answer a member with 404, so a member learns nothing.\n\n**Gates and limits** are on each operation as vendor extensions, and in its description: `x-admin-only`,\n`x-rate-limit`, `x-quota` and `x-outside-services` (Anthropic, ElevenLabs, Wikimedia, Open Library, Resend). Every\naccount has the same limits. The numbers in `x-quota` are the defaults: an operator sets the book, article, audio\nand picture limits for the whole instance with the `LIMIT_*` settings.\n\n**Form posts.** Pages that are also form targets (`/login`, `/signup`, `/account`, `/account/api-keys` and others)\ntake `application/x-www-form-urlencoded` or `multipart/form-data` and answer with a `303` whose `Location` carries\nthe outcome (`?status=…` or `?error=…`); only the post is described here, not the HTML page. The form handlers set\nno byte cap, ignore fields they don't use and read a missing field as empty: the form schemas are what Folio's\nown pages send.\n\n**JSON bodies** are `Content-Type: application/json` (else 415) under each operation's size cap (else 413).\nUnknown fields and wrong types are refused with 400 `invalid`, never ignored. Uploads of a private book's\nchapters, pictures, cover and audiobook files are raw bodies, step by step, as each operation says.\n\n**Errors** are JSON `{ \"error\": \"<code>\" }` (the `Error` schema, or a schema of its own when the body carries\nmore), except a foreign `Origin`, which is a plain-text 403, and the file and download routes, which answer\nplain text. The private book import's first steps use hyphenated codes (`signed-out`, `not-found`).\n\n**Caching.** Every JSON answer about an account is `Cache-Control: private, no-store`. A request that carries a\nsession cookie gets `private, no-store` on every answer, public files included (src/start.ts).\n\n**Another account's** token, shelf, book, highlight or other record is a 404 `not_found`, never a 403.\n\n**Books.** A book is a catalogue book, named by its slug, or a private book an account imported, named\n`u-<uuid>` and readable only by that account. The catalogue is per instance, and dev's is empty: there every book\nis private, and a catalogue slug is one the instance doesn't know. A slug the instance doesn't know is 404, whether\nit's a catalogue slug outside its catalogue or another account's private book.\n",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -1209,7 +1209,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"To read\",\n  \"book\": \"pride-and-prejudice\"\n}",
+                  "raw": "{\n  \"name\": \"To read\",\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1261,7 +1261,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"To read\",\n  \"book\": \"pride-and-prejudice\"\n}",
+                  "raw": "{\n  \"name\": \"To read\",\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1313,7 +1313,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"To read\",\n  \"book\": \"pride-and-prejudice\"\n}",
+                  "raw": "{\n  \"name\": \"To read\",\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1370,7 +1370,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"To read\",\n  \"book\": \"pride-and-prejudice\"\n}",
+                  "raw": "{\n  \"name\": \"To read\",\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1406,7 +1406,7 @@
               "body": "string"
             },
             {
-              "name": "The book isn't in the catalogue or isn't one of the account's ready books.",
+              "name": "The book is unknown to this instance: a catalogue slug that isn't in its catalogue, or a private book that\nisn't one of the account's ready books.\n",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -1422,7 +1422,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"To read\",\n  \"book\": \"pride-and-prejudice\"\n}",
+                  "raw": "{\n  \"name\": \"To read\",\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1469,7 +1469,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"To read\",\n  \"book\": \"pride-and-prejudice\"\n}",
+                  "raw": "{\n  \"name\": \"To read\",\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1521,7 +1521,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"To read\",\n  \"book\": \"pride-and-prejudice\"\n}",
+                  "raw": "{\n  \"name\": \"To read\",\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1573,7 +1573,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"To read\",\n  \"book\": \"pride-and-prejudice\"\n}",
+                  "raw": "{\n  \"name\": \"To read\",\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1625,7 +1625,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"To read\",\n  \"book\": \"pride-and-prejudice\"\n}",
+                  "raw": "{\n  \"name\": \"To read\",\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2268,7 +2268,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"on\": true\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"on\": true\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2321,7 +2321,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"on\": true\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"on\": true\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2374,7 +2374,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"on\": true\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"on\": true\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2432,7 +2432,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"on\": true\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"on\": true\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2485,7 +2485,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"on\": true\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"on\": true\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2533,7 +2533,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"on\": true\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"on\": true\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2581,7 +2581,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"on\": true\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"on\": true\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2634,7 +2634,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"on\": true\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"on\": true\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2687,7 +2687,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"on\": true\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"on\": true\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -12975,7 +12975,7 @@
     },
     {
       "name": "Removed books",
-      "description": "Hiding catalogue books from the library, and bringing them back (docs/features/removed-books.md).",
+      "description": "Hiding catalogue books from the library, and bringing them back (docs/features/removed-books.md). The catalogue\nis per instance, and dev's is empty.\n",
       "item": [
         {
           "name": "Remove a catalogue book from the library",
@@ -13232,7 +13232,7 @@
               "body": "string"
             },
             {
-              "name": "The slug is well formed but isn't a book in the catalogue.",
+              "name": "The slug is well formed but isn't a book in this instance's catalogue (dev's is empty).",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -15100,7 +15100,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -15152,7 +15152,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -15204,7 +15204,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -15256,7 +15256,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -15308,7 +15308,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -15360,7 +15360,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -15412,7 +15412,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -15464,7 +15464,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -15516,7 +15516,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -15568,7 +15568,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -16171,7 +16171,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -16224,7 +16224,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -16277,7 +16277,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -16330,7 +16330,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -16383,7 +16383,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -16436,7 +16436,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -16489,7 +16489,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -16542,7 +16542,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -16595,7 +16595,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -16648,7 +16648,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"kind\": \"voice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 2\n  },\n  \"offset\": 418\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -17280,7 +17280,7 @@
               "header": [
                 {
                   "key": "Location",
-                  "value": "/account/highlights?book=pride-and-prejudice&status=deleted",
+                  "value": "/account/highlights?book=u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f&status=deleted",
                   "description": "One of the targets listed in the description."
                 },
                 {
@@ -17425,7 +17425,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"The famous opening.\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"The famous opening.\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -17477,7 +17477,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"The famous opening.\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"The famous opening.\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -17529,7 +17529,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"The famous opening.\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"The famous opening.\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -17581,7 +17581,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"The famous opening.\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"The famous opening.\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -17633,7 +17633,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"The famous opening.\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"The famous opening.\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -17685,7 +17685,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"The famous opening.\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"The famous opening.\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -17737,7 +17737,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"The famous opening.\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"The famous opening.\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -17789,7 +17789,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"The famous opening.\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"The famous opening.\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -17841,7 +17841,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"The famous opening.\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 60,\n  \"text\": \"It is a truth universally acknowledged, that a single man in\",\n  \"color\": \"yellow\",\n  \"note\": \"The famous opening.\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -18687,7 +18687,7 @@
                 }
               ]
             },
-            "description": "A plain GET, so the reader's and the page's links work without JavaScript; it needs no `Origin` header. A\n`book` that isn't a slug is 404 before the session is looked at. Signed out (or no database) it is a 302 to\nsign in and back to the book's Highlights page. An unknown book, a catalogue book that has left the library,\nor another account's private book is 404.\n\n**The file** (`text/markdown`, an attachment named `<book-slug>-highlights.md`; a private book `u-<uuid>` is\nnamed after its title instead, slugified and cut to 80 characters, or `book-highlights.md` when nothing is\nleft) starts with Obsidian properties (YAML front matter, each string JSON-quoted): `title`, `author` (left\nout when empty), `source` (the absolute URL of `/account/highlights?book=<slug>`), `exported` (the UTC date,\nunquoted), `highlights` and `notes` (counts) and `tags` (`folio`, `highlights`). Then `# <title>`, a byline\n(\"Jane Austen · 12 highlights · exported from Folio on 2026-11-20\"), and a `##` section per chapter (\"3.\nChapter title\", or \"Chapter 3\"), then `## Passages no longer found`, or \"No highlights yet.\" when there are\nnone. Each highlight is its passage quoted line by line (`> `), its note as written, and an absolute link to\nits page labelled like \"Ch. 3 · p. 2\"; a `---` rule separates highlights. Passages and titles are escaped as\nin the all-books export; notes are not.\n"
+            "description": "A plain GET, so the reader's and the page's links work without JavaScript; it needs no `Origin` header. A\n`book` that isn't a slug is 404 before the session is looked at. Signed out (or no database) it is a 302 to\nsign in and back to the book's Highlights page. An unknown book, a catalogue book that has left the library,\nanother account's private book, or a private audiobook, which has no text, is 404.\n\n**The file** (`text/markdown`, an attachment named `<book-slug>-highlights.md`; a private book `u-<uuid>` is\nnamed after its title instead, slugified and cut to 80 characters, or `book-highlights.md` when nothing is\nleft) starts with Obsidian properties (YAML front matter, each string JSON-quoted): `title`, `author` (left\nout when empty), `source` (the absolute URL of `/account/highlights?book=<slug>`), `exported` (the UTC date,\nunquoted), `highlights` and `notes` (counts) and `tags` (`folio`, `highlights`). Then `# <title>`, a byline\n(\"Jane Austen · 12 highlights · exported from Folio on 2026-11-20\"), and a `##` section per chapter (\"3.\nChapter title\", or \"Chapter 3\"), then `## Passages no longer found`, or \"No highlights yet.\" when there are\nnone. Each highlight is its passage quoted line by line (`> `), its note as written, and an absolute link to\nits page labelled like \"Ch. 3 · p. 2\"; a `---` rule separates highlights. Passages and titles are escaped as\nin the all-books export; notes are not.\n"
           },
           "response": [
             {
@@ -18787,7 +18787,7 @@
               "header": [
                 {
                   "key": "Location",
-                  "value": "/login?next=%2Faccount%2Fhighlights%3Fbook%3Dpride-and-prejudice",
+                  "value": "/login?next=%2Faccount%2Fhighlights%3Fbook%3Du-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f",
                   "description": "`/login?next=` and the book's Highlights page, URL-encoded."
                 },
                 {
@@ -18995,7 +18995,7 @@
                     },
                     {
                       "key": "book",
-                      "value": "pride-and-prejudice",
+                      "value": "u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f",
                       "description": "(Required) "
                     }
                   ]
@@ -19057,7 +19057,7 @@
                     },
                     {
                       "key": "book",
-                      "value": "pride-and-prejudice",
+                      "value": "u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f",
                       "description": "(Required) "
                     }
                   ]
@@ -19163,7 +19163,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19215,7 +19215,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19267,7 +19267,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19319,7 +19319,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19371,7 +19371,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19423,7 +19423,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19475,7 +19475,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19527,7 +19527,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19579,7 +19579,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19631,7 +19631,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"front\": \"Who is the second Bennet daughter?\",\n  \"back\": \"Elizabeth Bennet.\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 3\n  },\n  \"origin\": \"quiz\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20232,7 +20232,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"reading\": [\n    {\n      \"book\": \"pride-and-prejudice\",\n      \"position\": {\n        \"chapter\": \"chapter-3\",\n        \"page\": 2\n      },\n      \"at\": 1763631000000\n    }\n  ],\n  \"listening\": [\n    {\n      \"book\": \"pride-and-prejudice\",\n      \"kind\": \"episode\",\n      \"episode\": \"chapter-03\",\n      \"positionMs\": 125000,\n      \"at\": 1763631000000\n    },\n    {\n      \"book\": \"u-0b9a3c1e-5d2f-4a6b-8c7d-9e0f1a2b3c4d\",\n      \"kind\": \"voice\",\n      \"position\": {\n        \"printedPage\": 112\n      },\n      \"offset\": 418,\n      \"at\": 1763631000000\n    }\n  ],\n  \"settings\": {\n    \"values\": {\n      \"theme\": \"sepia\",\n      \"font\": \"literata\",\n      \"leading\": \"normal\",\n      \"measure\": \"normal\"\n    },\n    \"at\": 1763631000000\n  }\n}",
+                  "raw": "{\n  \"reading\": [\n    {\n      \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n      \"position\": {\n        \"chapter\": \"chapter-3\",\n        \"page\": 2\n      },\n      \"at\": 1763631000000\n    }\n  ],\n  \"listening\": [\n    {\n      \"book\": \"u-7c1d2e3f-4a5b-4c6d-9e8f-0a1b2c3d4e5f\",\n      \"kind\": \"episode\",\n      \"episode\": \"chapter-03\",\n      \"positionMs\": 125000,\n      \"at\": 1763631000000\n    },\n    {\n      \"book\": \"u-0b9a3c1e-5d2f-4a6b-8c7d-9e0f1a2b3c4d\",\n      \"kind\": \"voice\",\n      \"position\": {\n        \"printedPage\": 112\n      },\n      \"offset\": 418,\n      \"at\": 1763631000000\n    }\n  ],\n  \"settings\": {\n    \"values\": {\n      \"theme\": \"sepia\",\n      \"font\": \"literata\",\n      \"leading\": \"normal\",\n      \"measure\": \"normal\"\n    },\n    \"at\": 1763631000000\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20283,7 +20283,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"reading\": [\n    {\n      \"book\": \"pride-and-prejudice\",\n      \"position\": {\n        \"chapter\": \"chapter-3\",\n        \"page\": 2\n      },\n      \"at\": 1763631000000\n    }\n  ],\n  \"listening\": [\n    {\n      \"book\": \"pride-and-prejudice\",\n      \"kind\": \"episode\",\n      \"episode\": \"chapter-03\",\n      \"positionMs\": 125000,\n      \"at\": 1763631000000\n    },\n    {\n      \"book\": \"u-0b9a3c1e-5d2f-4a6b-8c7d-9e0f1a2b3c4d\",\n      \"kind\": \"voice\",\n      \"position\": {\n        \"printedPage\": 112\n      },\n      \"offset\": 418,\n      \"at\": 1763631000000\n    }\n  ],\n  \"settings\": {\n    \"values\": {\n      \"theme\": \"sepia\",\n      \"font\": \"literata\",\n      \"leading\": \"normal\",\n      \"measure\": \"normal\"\n    },\n    \"at\": 1763631000000\n  }\n}",
+                  "raw": "{\n  \"reading\": [\n    {\n      \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n      \"position\": {\n        \"chapter\": \"chapter-3\",\n        \"page\": 2\n      },\n      \"at\": 1763631000000\n    }\n  ],\n  \"listening\": [\n    {\n      \"book\": \"u-7c1d2e3f-4a5b-4c6d-9e8f-0a1b2c3d4e5f\",\n      \"kind\": \"episode\",\n      \"episode\": \"chapter-03\",\n      \"positionMs\": 125000,\n      \"at\": 1763631000000\n    },\n    {\n      \"book\": \"u-0b9a3c1e-5d2f-4a6b-8c7d-9e0f1a2b3c4d\",\n      \"kind\": \"voice\",\n      \"position\": {\n        \"printedPage\": 112\n      },\n      \"offset\": 418,\n      \"at\": 1763631000000\n    }\n  ],\n  \"settings\": {\n    \"values\": {\n      \"theme\": \"sepia\",\n      \"font\": \"literata\",\n      \"leading\": \"normal\",\n      \"measure\": \"normal\"\n    },\n    \"at\": 1763631000000\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20334,7 +20334,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"reading\": [\n    {\n      \"book\": \"pride-and-prejudice\",\n      \"position\": {\n        \"chapter\": \"chapter-3\",\n        \"page\": 2\n      },\n      \"at\": 1763631000000\n    }\n  ],\n  \"listening\": [\n    {\n      \"book\": \"pride-and-prejudice\",\n      \"kind\": \"episode\",\n      \"episode\": \"chapter-03\",\n      \"positionMs\": 125000,\n      \"at\": 1763631000000\n    },\n    {\n      \"book\": \"u-0b9a3c1e-5d2f-4a6b-8c7d-9e0f1a2b3c4d\",\n      \"kind\": \"voice\",\n      \"position\": {\n        \"printedPage\": 112\n      },\n      \"offset\": 418,\n      \"at\": 1763631000000\n    }\n  ],\n  \"settings\": {\n    \"values\": {\n      \"theme\": \"sepia\",\n      \"font\": \"literata\",\n      \"leading\": \"normal\",\n      \"measure\": \"normal\"\n    },\n    \"at\": 1763631000000\n  }\n}",
+                  "raw": "{\n  \"reading\": [\n    {\n      \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n      \"position\": {\n        \"chapter\": \"chapter-3\",\n        \"page\": 2\n      },\n      \"at\": 1763631000000\n    }\n  ],\n  \"listening\": [\n    {\n      \"book\": \"u-7c1d2e3f-4a5b-4c6d-9e8f-0a1b2c3d4e5f\",\n      \"kind\": \"episode\",\n      \"episode\": \"chapter-03\",\n      \"positionMs\": 125000,\n      \"at\": 1763631000000\n    },\n    {\n      \"book\": \"u-0b9a3c1e-5d2f-4a6b-8c7d-9e0f1a2b3c4d\",\n      \"kind\": \"voice\",\n      \"position\": {\n        \"printedPage\": 112\n      },\n      \"offset\": 418,\n      \"at\": 1763631000000\n    }\n  ],\n  \"settings\": {\n    \"values\": {\n      \"theme\": \"sepia\",\n      \"font\": \"literata\",\n      \"leading\": \"normal\",\n      \"measure\": \"normal\"\n    },\n    \"at\": 1763631000000\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20385,7 +20385,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"reading\": [\n    {\n      \"book\": \"pride-and-prejudice\",\n      \"position\": {\n        \"chapter\": \"chapter-3\",\n        \"page\": 2\n      },\n      \"at\": 1763631000000\n    }\n  ],\n  \"listening\": [\n    {\n      \"book\": \"pride-and-prejudice\",\n      \"kind\": \"episode\",\n      \"episode\": \"chapter-03\",\n      \"positionMs\": 125000,\n      \"at\": 1763631000000\n    },\n    {\n      \"book\": \"u-0b9a3c1e-5d2f-4a6b-8c7d-9e0f1a2b3c4d\",\n      \"kind\": \"voice\",\n      \"position\": {\n        \"printedPage\": 112\n      },\n      \"offset\": 418,\n      \"at\": 1763631000000\n    }\n  ],\n  \"settings\": {\n    \"values\": {\n      \"theme\": \"sepia\",\n      \"font\": \"literata\",\n      \"leading\": \"normal\",\n      \"measure\": \"normal\"\n    },\n    \"at\": 1763631000000\n  }\n}",
+                  "raw": "{\n  \"reading\": [\n    {\n      \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n      \"position\": {\n        \"chapter\": \"chapter-3\",\n        \"page\": 2\n      },\n      \"at\": 1763631000000\n    }\n  ],\n  \"listening\": [\n    {\n      \"book\": \"u-7c1d2e3f-4a5b-4c6d-9e8f-0a1b2c3d4e5f\",\n      \"kind\": \"episode\",\n      \"episode\": \"chapter-03\",\n      \"positionMs\": 125000,\n      \"at\": 1763631000000\n    },\n    {\n      \"book\": \"u-0b9a3c1e-5d2f-4a6b-8c7d-9e0f1a2b3c4d\",\n      \"kind\": \"voice\",\n      \"position\": {\n        \"printedPage\": 112\n      },\n      \"offset\": 418,\n      \"at\": 1763631000000\n    }\n  ],\n  \"settings\": {\n    \"values\": {\n      \"theme\": \"sepia\",\n      \"font\": \"literata\",\n      \"leading\": \"normal\",\n      \"measure\": \"normal\"\n    },\n    \"at\": 1763631000000\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20436,7 +20436,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"reading\": [\n    {\n      \"book\": \"pride-and-prejudice\",\n      \"position\": {\n        \"chapter\": \"chapter-3\",\n        \"page\": 2\n      },\n      \"at\": 1763631000000\n    }\n  ],\n  \"listening\": [\n    {\n      \"book\": \"pride-and-prejudice\",\n      \"kind\": \"episode\",\n      \"episode\": \"chapter-03\",\n      \"positionMs\": 125000,\n      \"at\": 1763631000000\n    },\n    {\n      \"book\": \"u-0b9a3c1e-5d2f-4a6b-8c7d-9e0f1a2b3c4d\",\n      \"kind\": \"voice\",\n      \"position\": {\n        \"printedPage\": 112\n      },\n      \"offset\": 418,\n      \"at\": 1763631000000\n    }\n  ],\n  \"settings\": {\n    \"values\": {\n      \"theme\": \"sepia\",\n      \"font\": \"literata\",\n      \"leading\": \"normal\",\n      \"measure\": \"normal\"\n    },\n    \"at\": 1763631000000\n  }\n}",
+                  "raw": "{\n  \"reading\": [\n    {\n      \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n      \"position\": {\n        \"chapter\": \"chapter-3\",\n        \"page\": 2\n      },\n      \"at\": 1763631000000\n    }\n  ],\n  \"listening\": [\n    {\n      \"book\": \"u-7c1d2e3f-4a5b-4c6d-9e8f-0a1b2c3d4e5f\",\n      \"kind\": \"episode\",\n      \"episode\": \"chapter-03\",\n      \"positionMs\": 125000,\n      \"at\": 1763631000000\n    },\n    {\n      \"book\": \"u-0b9a3c1e-5d2f-4a6b-8c7d-9e0f1a2b3c4d\",\n      \"kind\": \"voice\",\n      \"position\": {\n        \"printedPage\": 112\n      },\n      \"offset\": 418,\n      \"at\": 1763631000000\n    }\n  ],\n  \"settings\": {\n    \"values\": {\n      \"theme\": \"sepia\",\n      \"font\": \"literata\",\n      \"leading\": \"normal\",\n      \"measure\": \"normal\"\n    },\n    \"at\": 1763631000000\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20487,7 +20487,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"reading\": [\n    {\n      \"book\": \"pride-and-prejudice\",\n      \"position\": {\n        \"chapter\": \"chapter-3\",\n        \"page\": 2\n      },\n      \"at\": 1763631000000\n    }\n  ],\n  \"listening\": [\n    {\n      \"book\": \"pride-and-prejudice\",\n      \"kind\": \"episode\",\n      \"episode\": \"chapter-03\",\n      \"positionMs\": 125000,\n      \"at\": 1763631000000\n    },\n    {\n      \"book\": \"u-0b9a3c1e-5d2f-4a6b-8c7d-9e0f1a2b3c4d\",\n      \"kind\": \"voice\",\n      \"position\": {\n        \"printedPage\": 112\n      },\n      \"offset\": 418,\n      \"at\": 1763631000000\n    }\n  ],\n  \"settings\": {\n    \"values\": {\n      \"theme\": \"sepia\",\n      \"font\": \"literata\",\n      \"leading\": \"normal\",\n      \"measure\": \"normal\"\n    },\n    \"at\": 1763631000000\n  }\n}",
+                  "raw": "{\n  \"reading\": [\n    {\n      \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n      \"position\": {\n        \"chapter\": \"chapter-3\",\n        \"page\": 2\n      },\n      \"at\": 1763631000000\n    }\n  ],\n  \"listening\": [\n    {\n      \"book\": \"u-7c1d2e3f-4a5b-4c6d-9e8f-0a1b2c3d4e5f\",\n      \"kind\": \"episode\",\n      \"episode\": \"chapter-03\",\n      \"positionMs\": 125000,\n      \"at\": 1763631000000\n    },\n    {\n      \"book\": \"u-0b9a3c1e-5d2f-4a6b-8c7d-9e0f1a2b3c4d\",\n      \"kind\": \"voice\",\n      \"position\": {\n        \"printedPage\": 112\n      },\n      \"offset\": 418,\n      \"at\": 1763631000000\n    }\n  ],\n  \"settings\": {\n    \"values\": {\n      \"theme\": \"sepia\",\n      \"font\": \"literata\",\n      \"leading\": \"normal\",\n      \"measure\": \"normal\"\n    },\n    \"at\": 1763631000000\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20538,7 +20538,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"reading\": [\n    {\n      \"book\": \"pride-and-prejudice\",\n      \"position\": {\n        \"chapter\": \"chapter-3\",\n        \"page\": 2\n      },\n      \"at\": 1763631000000\n    }\n  ],\n  \"listening\": [\n    {\n      \"book\": \"pride-and-prejudice\",\n      \"kind\": \"episode\",\n      \"episode\": \"chapter-03\",\n      \"positionMs\": 125000,\n      \"at\": 1763631000000\n    },\n    {\n      \"book\": \"u-0b9a3c1e-5d2f-4a6b-8c7d-9e0f1a2b3c4d\",\n      \"kind\": \"voice\",\n      \"position\": {\n        \"printedPage\": 112\n      },\n      \"offset\": 418,\n      \"at\": 1763631000000\n    }\n  ],\n  \"settings\": {\n    \"values\": {\n      \"theme\": \"sepia\",\n      \"font\": \"literata\",\n      \"leading\": \"normal\",\n      \"measure\": \"normal\"\n    },\n    \"at\": 1763631000000\n  }\n}",
+                  "raw": "{\n  \"reading\": [\n    {\n      \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n      \"position\": {\n        \"chapter\": \"chapter-3\",\n        \"page\": 2\n      },\n      \"at\": 1763631000000\n    }\n  ],\n  \"listening\": [\n    {\n      \"book\": \"u-7c1d2e3f-4a5b-4c6d-9e8f-0a1b2c3d4e5f\",\n      \"kind\": \"episode\",\n      \"episode\": \"chapter-03\",\n      \"positionMs\": 125000,\n      \"at\": 1763631000000\n    },\n    {\n      \"book\": \"u-0b9a3c1e-5d2f-4a6b-8c7d-9e0f1a2b3c4d\",\n      \"kind\": \"voice\",\n      \"position\": {\n        \"printedPage\": 112\n      },\n      \"offset\": 418,\n      \"at\": 1763631000000\n    }\n  ],\n  \"settings\": {\n    \"values\": {\n      \"theme\": \"sepia\",\n      \"font\": \"literata\",\n      \"leading\": \"normal\",\n      \"measure\": \"normal\"\n    },\n    \"at\": 1763631000000\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20959,7 +20959,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21011,7 +21011,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21058,7 +21058,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21110,7 +21110,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21146,7 +21146,7 @@
               "body": "string"
             },
             {
-              "name": "The book isn't in the catalogue and isn't one of the caller's own ready private books.",
+              "name": "The book is unknown to this instance: a catalogue slug that isn't in its catalogue, or a private book that\nisn't one of the caller's own ready books. A private audiobook is 404 too, since it has no text.\n",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -21162,7 +21162,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21209,7 +21209,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21261,7 +21261,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21313,7 +21313,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21365,7 +21365,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21417,7 +21417,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21464,7 +21464,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"term\": \"entailed\",\n  \"source\": \"dictionary\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21567,7 +21567,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21619,7 +21619,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21671,7 +21671,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21723,7 +21723,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21759,7 +21759,7 @@
               "body": "string"
             },
             {
-              "name": "The book isn't in the catalogue and isn't one of the caller's own ready private books.",
+              "name": "The book is unknown to this instance: a catalogue slug that isn't in its catalogue, or a private book that\nisn't one of the caller's own ready books. A private audiobook is 404 too, since it has no text.\n",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -21775,7 +21775,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21822,7 +21822,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21869,7 +21869,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21921,7 +21921,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21973,7 +21973,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22025,7 +22025,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22077,7 +22077,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22124,7 +22124,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"text\": \"entailed\",\n  \"context\": \"The estate was entailed on Mr. Collins.\",\n  \"to\": \"tr\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22233,7 +22233,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22285,7 +22285,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22337,7 +22337,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22389,7 +22389,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22425,7 +22425,7 @@
               "body": "string"
             },
             {
-              "name": "`not_found`: the book isn't in the catalogue or one of the caller's own ready private books, or has no\nchapter at that index. `voice_gone`: ElevenLabs doesn't know the voice (404, `voice_not_found` or\n`invalid_voice_id`).\n",
+              "name": "`not_found`: the book is unknown to this instance (a catalogue slug that isn't in its catalogue, or a\nprivate book that isn't one of the caller's own ready books), is a private audiobook, which has no text,\nor has no chapter at that index. `voice_gone`: ElevenLabs doesn't know the voice (404, `voice_not_found`\nor `invalid_voice_id`).\n",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -22441,7 +22441,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22488,7 +22488,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22535,7 +22535,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22587,7 +22587,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22639,7 +22639,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22691,7 +22691,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22743,7 +22743,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22790,7 +22790,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"book\": \"pride-and-prejudice\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
+                  "raw": "{\n  \"book\": \"u-5f8e2d1c-3b4a-4c9d-8e7f-6a5b4c3d2e1f\",\n  \"chapter\": 0,\n  \"voice\": \"21m00Tcm4TlvDq8ikWAM\",\n  \"format\": \"low\",\n  \"position\": {\n    \"chapter\": \"chapter-1\",\n    \"page\": 1\n  },\n  \"start\": 0,\n  \"end\": 118\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -23103,7 +23103,7 @@
               "body": "string"
             },
             {
-              "name": "The book isn't in the catalogue and isn't one of the caller's own ready private books.",
+              "name": "The book is unknown to this instance: a catalogue slug that isn't in its catalogue, or a private book that\nisn't one of the caller's own ready books. A private audiobook is 404 too, since it has no text.\n",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -26498,7 +26498,7 @@
               "body": "string"
             },
             {
-              "name": "Not `<slug>.json`, an unknown or malformed slug, or a private book that isn't the signed-in visitor's,\nisn't ready, or is asked for while signed out.\n",
+              "name": "Not `<slug>.json`, an unknown or malformed slug, a private audiobook (it has no text to download), or a\nprivate book that isn't the signed-in visitor's, isn't ready, or is asked for while signed out.\n",
               "originalRequest": {
                 "method": "GET",
                 "header": [
