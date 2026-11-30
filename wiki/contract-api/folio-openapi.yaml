@@ -1493,6 +1493,16 @@ paths:
                   - /account/api-keys?status=deleted&provider=anthropic#anthropic
                   - /account/api-keys?error=invalid&provider=anthropic#anthropic
                   - /account/api-keys?error=failed&provider=anthropic#anthropic
+                  - /account/api-keys?error=openai&provider=anthropic#anthropic
+                  - /account/api-keys?error=limit&provider=openai#openai
+                  - /account/api-keys?error=shape&provider=openai#openai
+                  - /account/api-keys?error=anthropic&provider=openai#openai
+                  - /account/api-keys?error=rejected&provider=openai#openai
+                  - /account/api-keys?error=unavailable&provider=openai#openai
+                  - /account/api-keys?status=saved&provider=openai#openai
+                  - /account/api-keys?status=deleted&provider=openai#openai
+                  - /account/api-keys?error=invalid&provider=openai#openai
+                  - /account/api-keys?error=failed&provider=openai#openai
                   - /account/api-keys?error=limit&provider=elevenlabs#elevenlabs
                   - /account/api-keys?error=shape&provider=elevenlabs#elevenlabs
                   - /account/api-keys?error=anthropic&provider=elevenlabs#elevenlabs
@@ -6959,8 +6969,8 @@ components:
                 other value) the confirmed address and every unused link are removed.
     ApiKeysProvider:
       type: string
-      enum: [anthropic, elevenlabs]
-      description: "`anthropic` for the agent features, `elevenlabs` for read aloud's voices."
+      enum: [anthropic, openai, elevenlabs]
+      description: "`anthropic` or `openai` for the agent features, `elevenlabs` for read aloud's voices."
     ApiKeysFormBody:
       description: One of the API keys page's forms, chosen by `intent`.
       oneOf:
@@ -6980,8 +6990,26 @@ components:
               format: password
               pattern: '^\s*sk-ant-\S{13,293}\s*$'
               description: |
-                Trimmed, then `sk-ant-` and 20–300 characters with no whitespace; anything else is `error=shape` and is
-                never sent to Anthropic.
+                Trimmed, then `sk-ant-` and 20–300 characters with no whitespace. An OpenAI-shaped key is
+                `error=openai`, anything else `error=shape`, and neither is sent to Anthropic.
+        - title: Save or replace the OpenAI key
+          type: object
+          additionalProperties: false
+          required: [intent, provider, key]
+          properties:
+            intent:
+              type: string
+              const: save
+            provider:
+              type: string
+              const: openai
+            key:
+              type: string
+              format: password
+              pattern: '^\s*sk-(?!ant-)\S{17,297}\s*$'
+              description: |
+                Trimmed, then `sk-` (not `sk-ant-`) and 20–300 characters with no whitespace. An `sk-ant-` key is
+                `error=anthropic`, anything else `error=shape`, and neither is sent to OpenAI.
         - title: Save or replace the ElevenLabs key
           type: object
           additionalProperties: false
@@ -8491,7 +8519,7 @@ components:
             properties:
               provider:
                 type: string
-                enum: [anthropic]
+                enum: [anthropic, elevenlabs, openai]
               last4:
                 type: string
               createdAt:
